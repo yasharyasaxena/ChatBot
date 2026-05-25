@@ -28,8 +28,11 @@ def pdf_to_markdown(pdf_folder: str, output_folder: str):
 
     pdf_files = list(Path(pdf_folder).glob("*.pdf"))
 
+    print(f"Found {len(pdf_files)} PDF files in '{pdf_folder}'")
+
     for pdf_file in pdf_files:
         try:
+            print(f"Processing: {pdf_file.name}")
             result = converter.convert(str(pdf_file))
             markdown_content = result.document.export_to_markdown()
 
@@ -42,3 +45,9 @@ def pdf_to_markdown(pdf_folder: str, output_folder: str):
             print(f"Error processing {pdf_file.name}: {e}")
 
     print(f"\nConversion complete! Output in '{output_folder}'")
+
+
+if __name__ == "__main__":
+    pdf_folder = r"../docs"
+    output_folder = r"../markdown_files"
+    pdf_to_markdown(pdf_folder, output_folder)
