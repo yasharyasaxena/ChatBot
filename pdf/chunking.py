@@ -14,12 +14,11 @@ CHILD_COLLECTION = "pdf_child_chunks"
 
 embedding_dimension = len(dense_embeddings.embed_query("test"))
 
-
-if client.collection_exists(CHILD_COLLECTION):
-    print(f"Removing existing Qdrant collection: {CHILD_COLLECTION}")
-    client.delete_collection(CHILD_COLLECTION)
-    ensure_collection(CHILD_COLLECTION, embedding_dimension)
-else:
+if not client.collection_exists(CHILD_COLLECTION):
+#     print(f"Removing existing Qdrant collection: {CHILD_COLLECTION}")
+#     client.delete_collection(CHILD_COLLECTION)
+#     ensure_collection(CHILD_COLLECTION, embedding_dimension)
+# else:
     ensure_collection(CHILD_COLLECTION, embedding_dimension)
 
 child_vector_store = QdrantVectorStore(
@@ -167,6 +166,12 @@ def clean_small_chunks(chunks, min_size):
 
     return cleaned
 
-os.makedirs(PARENT_STORE_PATH, exist_ok=True)
-os.makedirs(MARKDOWN_DIR, exist_ok=True)
-index_documents()
+if __name__ == "__main__":
+    if client.collection_exists(CHILD_COLLECTION):
+        print(f"Removing existing Qdrant collection: {CHILD_COLLECTION}")
+        client.delete_collection(CHILD_COLLECTION)
+        ensure_collection(CHILD_COLLECTION, embedding_dimension)
+        
+    os.makedirs(PARENT_STORE_PATH, exist_ok=True)
+    os.makedirs(MARKDOWN_DIR, exist_ok=True)
+    index_documents()

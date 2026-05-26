@@ -2,6 +2,8 @@ import json
 import os
 from langchain_core.tools import tool
 from pdf.chunking import child_vector_store, PARENT_STORE_PATH
+from llm.config import llm
+from langchain_core.messages import HumanMessage, ToolMessage
 
 @tool
 def search_child_chunks(query: str, limit: int) -> str:
@@ -49,8 +51,37 @@ def retrieve_parent_chunks(parent_id: str) -> str:
     )
 
 if __name__ == "__main__":
-    query = "What are the technical requirements for the project?"
-    print(search_child_chunks(query, limit=3))
+    # query = "What are the technical requirements for the project?"
+    # print(search_child_chunks(query, limit=3))
 
-    parent_id = "Pharmacy-HiringAssignment-SwasthiQ_parent_0"
-    print(retrieve_parent_chunks(parent_id))
+    # parent_id = "Pharmacy-HiringAssignment-SwasthiQ_parent_0"
+    # print(retrieve_parent_chunks(parent_id))
+    messages = [
+        HumanMessage("What are the technical requirements?")
+    ]
+
+    # Step 1: LLM decides tool
+    ai_msg = llm.bind_tools([search_child_chunks, retrieve_parent_chunks]).invoke(messages)
+
+    # Step 2: Execute tool
+    tool_call = ai_msg.tool_calls[0]
+
+    tool_result = search_child_chunks.invoke(tool_call["args"])
+
+    # Step 3: Return tool output to model
+    messages.extend([
+        ai_msg,
+        ToolMessage(
+            content=str(tool_result),
+            tool_call_id=tool_call["id"]
+        )
+    ])
+
+    # Step 4: Final answer
+    final = llm.bind_tools([search_child_chunks, retrieve_parent_chunks]).invoke(messages)
+
+    if final.tool_calls:
+        print("Model requested another tool call, which should not happen in this test.")
+        print("Tool calls:", final.tool_calls)
+    else:
+        print(final.content[0]['text'])

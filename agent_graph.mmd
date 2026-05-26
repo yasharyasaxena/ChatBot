@@ -1,0 +1,23 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	summarize_history(summarize_history)
+	rewrite_query(rewrite_query)
+	request_clarification(request_clarification<hr/><small><em>__interrupt = before</em></small>)
+	agent(agent)
+	aggregate_answers(aggregate_answers)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> summarize_history;
+	agent --> aggregate_answers;
+	request_clarification --> rewrite_query;
+	rewrite_query -.-> agent;
+	rewrite_query -.-> request_clarification;
+	summarize_history --> rewrite_query;
+	aggregate_answers --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
