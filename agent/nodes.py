@@ -168,8 +168,8 @@ async def should_compress_context(state: AgentState) -> Command[Literal["compres
 
     updated_ids = state.get("retrieval_keys", set()) | new_ids
 
-    current_token_messages = estimate_context_tokens(messages)
-    current_token_summary = estimate_context_tokens([HumanMessage(content=state.get("context_summary", ""))])
+    current_token_messages = await estimate_context_tokens(messages)
+    current_token_summary = await estimate_context_tokens([HumanMessage(content=state.get("context_summary", ""))])
     current_tokens = current_token_messages + current_token_summary
 
     max_allowed = BASE_TOKEN_THRESHOLD + int(current_token_summary * TOKEN_GROWTH_FACTOR)

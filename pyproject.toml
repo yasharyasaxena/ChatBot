@@ -6,7 +6,11 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "aiofiles>=25.1.0",
+    "fastapi[standard]>=0.136.3",
     "langchain-google-genai>=4.2.3",
     "langchain-huggingface>=1.2.2",
     "langchain-ollama>=1.1.0",
+    "sentence-transformers>=5.5.1",
+    "websocket>=0.2.1",
+    "websockets>=16.0",
 ]

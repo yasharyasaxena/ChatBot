@@ -15,10 +15,13 @@ async def search_child_chunks(query: str, limit: int) -> str:
         limit: Maximum number of results to return
     """
     try:
-        results = await child_vector_store.ainvoke(query, k=limit, score_threshold=0.3)
+        print(f"[DEBUG] search_child_chunks called with query={query!r} limit={limit}")
+        results = child_vector_store.similarity_search(query, k=limit, score_threshold=0.3)
         if not results:
+            print("[DEBUG] No relevant child chunks found")
             return "NO_RELEVANT_CHUNKS"
 
+        print(f"[DEBUG] Found {len(results)} child chunks")
         return "\n\n".join([
             f"Parent ID: {doc.metadata.get('parent_id', '')}\n"
             f"File Name: {doc.metadata.get('source', '')}\n"
@@ -27,6 +30,7 @@ async def search_child_chunks(query: str, limit: int) -> str:
         ])
 
     except Exception as e:
+        print(f"[ERROR] search_child_chunks exception: {e}")
         return f"RETRIEVAL_ERROR: {str(e)}"
 
 @tool
@@ -40,10 +44,13 @@ async def retrieve_parent_chunks(parent_id: str) -> str:
     path = os.path.join(PARENT_STORE_PATH, file_name)
 
     if not os.path.exists(path):
+        print(f"[DEBUG] Parent file not found at {path}")
         return "NO_PARENT_DOCUMENT"
 
     async with aiofiles.open(path, "r", encoding="utf-8") as f:
         data = await json.load(f)
+
+    print(f"[DEBUG] Loaded parent document {file_name} (source={data.get('metadata', {}).get('source')})")
 
     return (
         f"Parent ID: {parent_id}\n"

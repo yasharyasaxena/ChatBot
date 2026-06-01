@@ -16,8 +16,8 @@ from agent.nodes import (
     aggregate_answers
 )
 from tools.tools import retrieve_parent_chunks, search_child_chunks
-from PIL import Image
 from langchain_core.messages import HumanMessage
+import asyncio
 
 # Initialize checkpointer
 checkpointer = InMemorySaver()
@@ -58,6 +58,14 @@ graph_builder.add_edge("aggregate_answers", END)
 agent_graph = graph_builder.compile(checkpointer=checkpointer, interrupt_before=["request_clarification"])
 print("Agent graph compiled successfully.")
 
+async def run_agent(initial_state: State):
+    final_state = await agent_graph.ainvoke(initial_state, config={
+        "configurable": {
+            "thread_id": "test-session"
+        }
+    })
+    return final_state
+
 if __name__ == "__main__":
     # png_bytes = agent_graph.get_graph(xray=True).draw_mermaid_png()
     # with open("agent_graph.png", "wb") as f:
@@ -66,14 +74,10 @@ if __name__ == "__main__":
 
     # Example usage
     initial_state = State(
-        originalQuery="What are the technical requirements of the project?",
-        messages=[HumanMessage(content="What are the technical requirements of the project?")]
+        originalQuery="What are the technical requirements of the project given by Swastiq?",
+        messages=[HumanMessage(content="What are the technical requirements of the project given by Swastiq?")]
     )
-    final_state = agent_graph.invoke(initial_state, config={
-            "configurable": {
-                "thread_id": "test-session"
-            }
-        })
+    final_state = asyncio.run(run_agent(initial_state))
     print("Graph execution completed.")
     final_answer = final_state["messages"][-1].content
     
