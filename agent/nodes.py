@@ -21,14 +21,14 @@ TOKEN_GROWTH_FACTOR = 0.9
 
 llm_with_tools = llm.bind_tools([search_child_chunks, retrieve_parent_chunks])
 
-def estimate_context_tokens(messages: list) -> int:
+async def estimate_context_tokens(messages: list) -> int:
     try:
         encoding = tiktoken.encoding_for_model("gpt-4")
     except:
         encoding = tiktoken.get_encoding("cl100k_base")
     return sum(len(encoding.encode(str(msg.content))) for msg in messages if hasattr(msg, 'content') and msg.content)
 
-def summarize_history(state: State):
+async def summarize_history(state: State):
     """Analyzes chat history and summarizes key points for context."""
     if len(state["messages"]) < 4:  # Need some history to summarize
         return {"conversation_summary": ""}
@@ -47,10 +47,10 @@ def summarize_history(state: State):
         role = "User" if isinstance(msg, HumanMessage) else "Assistant"
         conversation += f"{role}: {msg.content}\n"
 
-    summary_response = llm.with_config(temperature=0.2).invoke([SystemMessage(content=get_conversation_summary_prompt()), HumanMessage(content=conversation)])
+    summary_response = await llm.with_config(temperature=0.2).ainvoke([SystemMessage(content=get_conversation_summary_prompt()), HumanMessage(content=conversation)])
     return {"conversation_summary": summary_response.content, "agent_answers": [{"__reset__": True}]}
 
-def rewrite_query(state: State):
+async def rewrite_query(state: State):
     """Analyzes user query and rewrites it for clarity, optionally using conversation context."""
     last_message = state["messages"][-1]
     conversation_summary = state.get("conversation_summary", "")
@@ -58,7 +58,7 @@ def rewrite_query(state: State):
     context_section = (f"Conversation Context:\n{conversation_summary}\n" if conversation_summary.strip() else "") + f"User Query:\n{last_message.content}\n"
 
     llm_with_structure = llm.with_config(temperature=0.1).with_structured_output(QueryAnalysis)
-    response = llm_with_structure.invoke([SystemMessage(content=get_rewrite_query_prompt()), HumanMessage(content=context_section)])
+    response = await llm_with_structure.ainvoke([SystemMessage(content=get_rewrite_query_prompt()), HumanMessage(content=context_section)])
 
     if response.questions and response.is_clear:
         delete_all = [RemoveMessage(id=m.id) for m in state["messages"] if not isinstance(m, SystemMessage)]
@@ -67,11 +67,11 @@ def rewrite_query(state: State):
     clarification = response.clarification_needed if response.clarification_needed and len(response.clarification_needed.strip()) > 10 else "I need more information to understand your question."
     return {"questionIsClear": False, "messages": [AIMessage(content=clarification)]}
 
-def request_clarification(state: State):
+async def request_clarification(state: State):
     """Placeholder node for human-in-the-loop interruption"""
     return {}
 
-def route_after_rewrite(state: State) -> Literal["request_clarification", "agent"]:
+async def route_after_rewrite(state: State) -> Literal["request_clarification", "agent"]:
     """Route to agent if question is clear, otherwise wait for human input"""
     if not state.get("questionIsClear", False):
         return "request_clarification"
@@ -81,7 +81,7 @@ def route_after_rewrite(state: State) -> Literal["request_clarification", "agent
                 for idx, query in enumerate(state["rewrittenQuestions"])
             ]
 
-def orchestrator(state: AgentState):
+async def orchestrator(state: AgentState):
     """Main agent logic: decides when to search, retrieve, and answer based on context and tool calls."""
     context_summary = state.get("context_summary", "").strip()
     sys_msg = SystemMessage(content=get_orchestrator_prompt())
@@ -92,14 +92,14 @@ def orchestrator(state: AgentState):
     if not state.get("messages"):
         human_msg = HumanMessage(content=state["question"])
         force_search = HumanMessage(content="YOU MUST CALL 'search_child_chunks' AS THE FIRST STEP TO ANSWER THIS QUESTION.")
-        response = llm_with_tools.invoke([sys_msg] + summary_injection + [human_msg, force_search])
+        response = await llm_with_tools.ainvoke([sys_msg] + summary_injection + [human_msg, force_search])
         return {"messages": [human_msg, response], "tool_call_count": len(response.tool_calls or []), "iteration_count": 1}
 
-    response = llm_with_tools.invoke([sys_msg] + summary_injection + state["messages"])
+    response = await llm_with_tools.ainvoke([sys_msg] + summary_injection + state["messages"])
     tool_calls = response.tool_calls if hasattr(response, "tool_calls") else []
     return {"messages": [response], "tool_call_count": len(tool_calls) if tool_calls else 0, "iteration_count": 1}
 
-def route_after_orchestrator_call(state: AgentState) -> Literal["tool", "fallback_response", "collect_answer"]:
+async def route_after_orchestrator_call(state: AgentState) -> Literal["tool", "fallback_response", "collect_answer"]:
     """Determines next step after agent response: whether to call tools again, fallback, or collect answer."""
     iteration = state.get("iteration_count", 0)
     tool_count = state.get("tool_call_count", 0)
@@ -115,7 +115,7 @@ def route_after_orchestrator_call(state: AgentState) -> Literal["tool", "fallbac
 
     return "tools"
 
-def fallback_response(state: AgentState):
+async def fallback_response(state: AgentState):
     """Generates a fallback answer using all retrieved information when iteration or tool call limits are reached."""
     seen = set()
     unique_contents = []
@@ -142,10 +142,10 @@ def fallback_response(state: AgentState):
         f"{context_text}\n\n"
         f"INSTRUCTION:\nProvide the best possible answer using only the data above."
     )
-    response = llm.invoke([SystemMessage(content=get_fallback_response_prompt()), HumanMessage(content=prompt_content)])
+    response = await llm.ainvoke([SystemMessage(content=get_fallback_response_prompt()), HumanMessage(content=prompt_content)])
     return {"messages": [response]}
 
-def should_compress_context(state: AgentState) -> Command[Literal["compress_context", "orchestrator"]]:
+async def should_compress_context(state: AgentState) -> Command[Literal["compress_context", "orchestrator"]]:
     """Determines whether to compress context based on token count and tool calls."""
     messages = state["messages"]
 
@@ -177,7 +177,7 @@ def should_compress_context(state: AgentState) -> Command[Literal["compress_cont
     goto = "compress_context" if current_tokens > max_allowed else "orchestrator"
     return Command(update={"retrieval_keys": updated_ids}, goto=goto)
 
-def compress_context(state: AgentState):
+async def compress_context(state: AgentState):
     """Compresses conversation and retrieval history into a concise summary for future iterations."""
     messages = state["messages"]
     existing_summary = state.get("context_summary", "").strip()
@@ -200,7 +200,7 @@ def compress_context(state: AgentState):
             tool_name = getattr(msg, "name", "tool")
             conversation_text += f"[TOOL RESULT — {tool_name}]\n{msg.content}\n\n"
 
-    summary_response = llm.invoke([SystemMessage(content=get_context_compression_prompt()), HumanMessage(content=conversation_text)])
+    summary_response = await llm.ainvoke([SystemMessage(content=get_context_compression_prompt()), HumanMessage(content=conversation_text)])
     new_summary = summary_response.content
 
     retrieved_ids: Set[str] = state.get("retrieval_keys", set())
@@ -217,7 +217,7 @@ def compress_context(state: AgentState):
 
     return {"context_summary": new_summary, "messages": [RemoveMessage(id=m.id) for m in messages[1:]]}
 
-def collect_answer(state: AgentState):
+async def collect_answer(state: AgentState):
     """Collects the final answer from the agent's messages after retrieval is complete."""
     last_message = state["messages"][-1]
     is_valid = isinstance(last_message, AIMessage) and last_message.content and not last_message.tool_calls
@@ -227,7 +227,7 @@ def collect_answer(state: AgentState):
         "agent_answers": [{"index": state["question_index"], "question": state["question"], "answer": answer}]
     }
 
-def aggregate_answers(state: State):
+async def aggregate_answers(state: State):
     """Aggregates multiple answers from different agent iterations into a single comprehensive response."""
     if not state.get("agent_answers"):
         return {"messages": [AIMessage(content="No answers were generated.")]}
@@ -239,5 +239,5 @@ def aggregate_answers(state: State):
         formatted_answers += (f"\nAnswer {i}:\n"f"{ans['answer']}\n")
 
     user_message = HumanMessage(content=f"""Original user question: {state["originalQuery"]}\nRetrieved answers:{formatted_answers}""")
-    synthesis_response = llm.invoke([SystemMessage(content=get_aggregation_prompt()), user_message])
+    synthesis_response = await llm.ainvoke([SystemMessage(content=get_aggregation_prompt()), user_message])
     return {"messages": [AIMessage(content=synthesis_response.content)]}
