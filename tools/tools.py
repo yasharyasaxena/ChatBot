@@ -4,9 +4,10 @@ from langchain_core.tools import tool
 from pdf.chunking import child_vector_store, PARENT_STORE_PATH
 from llm.config import llm
 from langchain_core.messages import HumanMessage, ToolMessage
+import aiofiles
 
 @tool
-def search_child_chunks(query: str, limit: int) -> str:
+async def search_child_chunks(query: str, limit: int) -> str:
     """Search for the top K most relevant child chunks.
 
     Args:
@@ -14,7 +15,7 @@ def search_child_chunks(query: str, limit: int) -> str:
         limit: Maximum number of results to return
     """
     try:
-        results = child_vector_store.similarity_search(query, k=limit, score_threshold=0.3)
+        results = await child_vector_store.ainvoke(query, k=limit, score_threshold=0.3)
         if not results:
             return "NO_RELEVANT_CHUNKS"
 
@@ -29,7 +30,7 @@ def search_child_chunks(query: str, limit: int) -> str:
         return f"RETRIEVAL_ERROR: {str(e)}"
 
 @tool
-def retrieve_parent_chunks(parent_id: str) -> str:
+async def retrieve_parent_chunks(parent_id: str) -> str:
     """Retrieve full parent chunks by their IDs.
 
     Args:
@@ -41,8 +42,8 @@ def retrieve_parent_chunks(parent_id: str) -> str:
     if not os.path.exists(path):
         return "NO_PARENT_DOCUMENT"
 
-    with open(path, "r", encoding="utf-8") as f:
-        data = json.load(f)
+    async with aiofiles.open(path, "r", encoding="utf-8") as f:
+        data = await json.load(f)
 
     return (
         f"Parent ID: {parent_id}\n"
