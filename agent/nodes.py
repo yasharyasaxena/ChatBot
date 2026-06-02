@@ -18,6 +18,7 @@ MAX_TOOL_CALLS = 8
 MAX_ITERATIONS = 10
 BASE_TOKEN_THRESHOLD = 2000
 TOKEN_GROWTH_FACTOR = 0.9
+TOKEN_LIMIT_FOR_RAW = 1000
 
 llm_with_tools = llm.bind_tools([search_child_chunks, retrieve_parent_chunks])
 
@@ -29,30 +30,43 @@ async def estimate_context_tokens(messages: list) -> int:
     return sum(len(encoding.encode(str(msg.content))) for msg in messages if hasattr(msg, 'content') and msg.content)
 
 async def summarize_history(state: State):
-    """Analyzes chat history and summarizes key points for context.
+    """Analyzes chat history and decides how to include context.
     
-    Returns empty summary if fewer than 4 messages to avoid context pollution.
-    Ensures clear distinction between user and AI contributions.
+    - If < 4 messages: adds raw conversation history directly to prompt (token-checked)
+    - If >= 4 messages: creates a summarized version for efficiency
+    
+    This ensures LLM always has context while avoiding excessive token usage.
     """
-    if len(state["messages"]) < 4:  # Not enough messages to summarize, return empty summary
-        return {"conversation_summary": ""}
-
+    messages = state["messages"]
+    
     # Extract relevant messages (excluding current query and system messages)
     relevant_msgs = [
-        msg for msg in state["messages"][:-1]  # Exclude current query
+        msg for msg in messages[:-1]  # Exclude current query
         if isinstance(msg, (HumanMessage, AIMessage)) and not getattr(msg, "tool_calls", None)
     ]
-
+    
     if not relevant_msgs:
         return {"conversation_summary": ""}
-
-    # Build conversation history with clear role distinction
+    
+    # For fewer than 4 messages, include raw history directly (token-checked)
+    if len(messages) < 4:
+        conversation = "Recent Conversation History:\n"
+        for msg in relevant_msgs:
+            role = "User" if isinstance(msg, HumanMessage) else "Assistant"
+            conversation += f"{role}: {msg.content}\n"
+        
+        # Check token count - if too large, summarize anyway
+        token_count = await estimate_context_tokens([HumanMessage(content=conversation)])
+        
+        if token_count <= TOKEN_LIMIT_FOR_RAW:
+            return {"conversation_summary": conversation, "agent_answers": [{"__reset__": True}]}
+    
+    # For >= 4 messages OR if raw history exceeds token limit: create summary
     conversation = "Conversation history:\n"
     for msg in relevant_msgs[-6:]:
         role = "User" if isinstance(msg, HumanMessage) else "Assistant"
         conversation += f"{role}: {msg.content}\n"
 
-    # Send to LLM with enhanced prompt that emphasizes user/AI distinction
     summary_response = await llm.with_config(temperature=0.2).ainvoke([
         SystemMessage(content=get_conversation_summary_prompt()), 
         HumanMessage(content=conversation)
