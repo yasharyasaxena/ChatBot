@@ -95,11 +95,9 @@ async def chat(websocket: WebSocket, session_id: str):
 
             final_answer = ""
 
-            stream = agent_graph.astream_events(
+            async for event in agent_graph.astream_events(
                 invoke_input, config=config, version="v2"
-            )
-
-            async for event in await stream:
+            ):
                 print(f"[{session_id}] Event received: {event}")
                 kind = event["event"]
                 name = event.get("name", "")
@@ -121,7 +119,7 @@ async def chat(websocket: WebSocket, session_id: str):
                     if msgs:
                         final_answer = msgs[-1].content
 
-            if stream.interrupted:
+            if awaiting_clarification:
                 await websocket.send_text(json.dumps({"type": "clarification_needed"}))
             else:
                 await websocket.send_text(
