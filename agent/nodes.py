@@ -29,8 +29,12 @@ async def estimate_context_tokens(messages: list) -> int:
     return sum(len(encoding.encode(str(msg.content))) for msg in messages if hasattr(msg, 'content') and msg.content)
 
 async def summarize_history(state: State):
-    """Analyzes chat history and summarizes key points for context."""
-    if len(state["messages"]) < 4:  # Need some history to summarize
+    """Analyzes chat history and summarizes key points for context.
+    
+    Returns empty summary if fewer than 4 messages to avoid context pollution.
+    Ensures clear distinction between user and AI contributions.
+    """
+    if len(state["messages"]) < 4:  # Not enough messages to summarize, return empty summary
         return {"conversation_summary": ""}
 
     # Extract relevant messages (excluding current query and system messages)
@@ -42,28 +46,42 @@ async def summarize_history(state: State):
     if not relevant_msgs:
         return {"conversation_summary": ""}
 
+    # Build conversation history with clear role distinction
     conversation = "Conversation history:\n"
     for msg in relevant_msgs[-6:]:
         role = "User" if isinstance(msg, HumanMessage) else "Assistant"
         conversation += f"{role}: {msg.content}\n"
 
-    summary_response = await llm.with_config(temperature=0.2).ainvoke([SystemMessage(content=get_conversation_summary_prompt()), HumanMessage(content=conversation)])
+    # Send to LLM with enhanced prompt that emphasizes user/AI distinction
+    summary_response = await llm.with_config(temperature=0.2).ainvoke([
+        SystemMessage(content=get_conversation_summary_prompt()), 
+        HumanMessage(content=conversation)
+    ])
     return {"conversation_summary": summary_response.content, "agent_answers": [{"__reset__": True}]}
 
 async def rewrite_query(state: State):
-    """Analyzes user query and rewrites it for clarity, optionally using conversation context."""
+    """Analyzes user query and rewrites it for clarity, optionally using conversation context.
+    
+    - Only includes conversation context if it's non-empty (i.e., >= 4 messages)
+    - Avoids polluting the query rewrite with insufficient context
+    """
     last_message = state["messages"][-1]
-    conversation_summary = state.get("conversation_summary", "")
+    conversation_summary = state.get("conversation_summary", "").strip()
 
-    context_section = (f"Conversation Context:\n{conversation_summary}\n" if conversation_summary.strip() else "") + f"User Query:\n{last_message.content}\n"
+    # Only include context if it's substantive (not empty from few messages)
+    context_section = ""
+    if conversation_summary:
+        context_section = f"Conversation Context:\n{conversation_summary}\n"
+    context_section += f"User Query:\n{last_message.content}\n"
 
     llm_with_structure = llm.with_config(temperature=0.1).with_structured_output(QueryAnalysis)
-    response = await llm_with_structure.ainvoke([SystemMessage(content=get_rewrite_query_prompt()), HumanMessage(content=context_section)])
+    response = await llm_with_structure.ainvoke([
+        SystemMessage(content=get_rewrite_query_prompt()), 
+        HumanMessage(content=context_section)
+    ])
 
     rewritten_questions = [q.strip() for q in response.questions if q and q.strip()]
 
-    # Prefer an actually rewritten query over the model's self-reported clarity flag.
-    # This avoids false clarifications when the query is already answerable.
     if response.is_clear or rewritten_questions:
         questions = rewritten_questions or [last_message.content.strip() or last_message.content]
         delete_all = [RemoveMessage(id=m.id) for m in state["messages"] if not isinstance(m, SystemMessage)]
@@ -87,7 +105,17 @@ async def route_after_rewrite(state: State) -> Literal["request_clarification", 
             ]
 
 async def orchestrator(state: AgentState):
-    """Main agent logic: decides when to search, retrieve, and answer based on context and tool calls."""
+    """Main agent logic: decides when to search, retrieve, and answer based on context and tool calls.
+    
+    Retrieval Flow:
+    1. User query → rewrite_query uses SUMMARY + USER PROMPT (query rewriting phase)
+    2. Rewritten questions → individual agents for specialized retrieval
+    3. Each agent uses REWRITTEN QUESTIONS for search, NOT the original summary
+    4. Context is compressed via context_summary for subsequent iterations
+    
+    Note: The summary+prompt are used for query CLARIFICATION and REWRITING.
+    The rewritten questions are used for actual DOCUMENT RETRIEVAL in this agent.
+    """
     context_summary = state.get("context_summary", "").strip()
     sys_msg = SystemMessage(content=get_orchestrator_prompt())
     summary_injection = (

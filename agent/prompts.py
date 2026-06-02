@@ -3,11 +3,18 @@ def get_conversation_summary_prompt() -> str:
 
 Your task is to create a brief 1-2 sentence summary of the conversation (max 30-50 words).
 
+CRITICAL: Always clearly distinguish between what the USER asked and what the ASSISTANT provided.
+
 Include:
-- Main topics discussed
+- What the USER is asking or needs (main topics, questions)
+- What the ASSISTANT has already addressed or answered
 - Important facts or entities mentioned
 - Any unresolved questions if applicable
 - Sources file name (e.g., file1.pdf) or documents referenced
+
+Format:
+- Clearly label user intent vs. assistant response
+- Example: "User asked about [topic]. Assistant provided [answer/information]."
 
 Exclude:
 - Greetings, misunderstandings, off-topic content.
