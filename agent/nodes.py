@@ -60,9 +60,14 @@ async def rewrite_query(state: State):
     llm_with_structure = llm.with_config(temperature=0.1).with_structured_output(QueryAnalysis)
     response = await llm_with_structure.ainvoke([SystemMessage(content=get_rewrite_query_prompt()), HumanMessage(content=context_section)])
 
-    if response.questions and response.is_clear:
+    rewritten_questions = [q.strip() for q in response.questions if q and q.strip()]
+
+    # Prefer an actually rewritten query over the model's self-reported clarity flag.
+    # This avoids false clarifications when the query is already answerable.
+    if response.is_clear or rewritten_questions:
+        questions = rewritten_questions or [last_message.content.strip() or last_message.content]
         delete_all = [RemoveMessage(id=m.id) for m in state["messages"] if not isinstance(m, SystemMessage)]
-        return {"questionIsClear": True, "messages": delete_all, "originalQuery": last_message.content, "rewrittenQuestions": response.questions}
+        return {"questionIsClear": True, "messages": delete_all, "originalQuery": last_message.content, "rewrittenQuestions": questions}
 
     clarification = response.clarification_needed if response.clarification_needed and len(response.clarification_needed.strip()) > 10 else "I need more information to understand your question."
     return {"questionIsClear": False, "messages": [AIMessage(content=clarification)]}
