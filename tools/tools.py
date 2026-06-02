@@ -6,7 +6,20 @@ from llm.config import llm
 from langchain_core.messages import HumanMessage, ToolMessage
 import aiofiles
 
+try:
+    from langsmith import traceable
+except ImportError:
+    def traceable(*args, **kwargs):
+        if args and callable(args[0]) and not kwargs:
+            return args[0]
+
+        def _decorator(func):
+            return func
+
+        return _decorator
+
 @tool
+@traceable(run_type="tool", name="tool.search_child_chunks")
 async def search_child_chunks(query: str, limit: int) -> str:
     """Search for the top K most relevant child chunks.
 
@@ -34,6 +47,7 @@ async def search_child_chunks(query: str, limit: int) -> str:
         return f"RETRIEVAL_ERROR: {str(e)}"
 
 @tool
+@traceable(run_type="tool", name="tool.retrieve_parent_chunks")
 async def retrieve_parent_chunks(parent_id: str) -> str:
     """Retrieve full parent chunks by their IDs.
 

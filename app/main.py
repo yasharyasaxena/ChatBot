@@ -13,6 +13,12 @@ from agent.graph import build_graph
 from dotenv import load_dotenv
 load_dotenv()
 
+if "LANGSMITH_TRACING_V2" not in os.environ:
+    if "LANGSMITH_TRACING" in os.environ:
+        os.environ["LANGSMITH_TRACING_V2"] = os.environ["LANGSMITH_TRACING"]
+    elif "LANGCHAIN_TRACING_V2" in os.environ:
+        os.environ["LANGSMITH_TRACING_V2"] = os.environ["LANGCHAIN_TRACING_V2"]
+
 MONGODB_URI = os.environ["MONGODB_URI"]
 MONGODB_DB  = os.environ.get("MONGODB_DB", "chatbot_checkpoints")
 
@@ -72,7 +78,15 @@ def new_session():
 @app.websocket("/ws/{session_id}")
 async def chat(websocket: WebSocket, session_id: str):
     await websocket.accept()
-    config = {"configurable": {"thread_id": session_id}}
+    config = {
+        "configurable": {"thread_id": session_id},
+        "run_name": "chatbot.websocket_session",
+        "tags": ["chatbot", "websocket"],
+        "metadata": {
+            "session_id": session_id,
+            "transport": "websocket",
+        },
+    }
     awaiting_clarification = False
 
     try:

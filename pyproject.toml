@@ -10,6 +10,7 @@ dependencies = [
     "langchain-google-genai>=4.2.3",
     "langchain-huggingface>=1.2.2",
     "langchain-ollama>=1.1.0",
+    "langsmith>=0.8.5",
     "langgraph-checkpoint-mongodb>=0.4.0",
     "pymongo>=4.16.0",
     "sentence-transformers>=5.5.1",

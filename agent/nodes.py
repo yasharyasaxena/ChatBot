@@ -1,6 +1,6 @@
 from langgraph.types import Send, Command
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, RemoveMessage, ToolMessage
-from typing import Literal, Set
+from typing import Any, Callable, Literal, Set
 from agent.prompts import (
     get_conversation_summary_prompt,
     get_rewrite_query_prompt,
@@ -14,6 +14,18 @@ from llm.config import llm
 from agent.states import State, AgentState, QueryAnalysis
 import tiktoken
 
+try:
+    from langsmith import traceable
+except ImportError:
+    def traceable(*args, **kwargs):
+        if args and callable(args[0]) and not kwargs:
+            return args[0]
+
+        def _decorator(func: Callable):
+            return func
+
+        return _decorator
+
 MAX_TOOL_CALLS = 8
 MAX_ITERATIONS = 10
 BASE_TOKEN_THRESHOLD = 2000
@@ -22,6 +34,65 @@ TOKEN_LIMIT_FOR_RAW = 1000
 
 llm_with_tools = llm.bind_tools([search_child_chunks, retrieve_parent_chunks])
 
+
+def _safe_serialize(value: Any) -> Any:
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, set):
+        return sorted(_safe_serialize(v) for v in value)
+    if isinstance(value, list):
+        return [_safe_serialize(v) for v in value]
+    if isinstance(value, tuple):
+        return [_safe_serialize(v) for v in value]
+    if isinstance(value, dict):
+        return {str(k): _safe_serialize(v) for k, v in value.items()}
+    if isinstance(value, (HumanMessage, AIMessage, SystemMessage, ToolMessage, RemoveMessage)):
+        serialized = {
+            "message_type": value.__class__.__name__,
+            "content": getattr(value, "content", ""),
+        }
+        tool_calls = getattr(value, "tool_calls", None)
+        if tool_calls:
+            serialized["tool_calls"] = _safe_serialize(tool_calls)
+        msg_name = getattr(value, "name", None)
+        if msg_name:
+            serialized["name"] = msg_name
+        msg_id = getattr(value, "id", None)
+        if msg_id:
+            serialized["id"] = str(msg_id)
+        return serialized
+    if isinstance(value, Send):
+        return {
+            "send_to": value.node,
+            "arg": _safe_serialize(value.arg),
+        }
+    if isinstance(value, Command):
+        return {
+            "goto": getattr(value, "goto", None),
+            "update": _safe_serialize(getattr(value, "update", None)),
+            "resume": _safe_serialize(getattr(value, "resume", None)),
+        }
+    if hasattr(value, "model_dump"):
+        try:
+            return _safe_serialize(value.model_dump())
+        except Exception:
+            pass
+    if hasattr(value, "dict"):
+        try:
+            return _safe_serialize(value.dict())
+        except Exception:
+            pass
+    return str(value)
+
+
+def _trace_inputs(inputs: dict) -> dict:
+    return {k: _safe_serialize(v) for k, v in inputs.items()}
+
+
+def _trace_outputs(outputs: Any) -> dict:
+    return {"output": _safe_serialize(outputs)}
+
+@traceable(run_type="chain", name="util.estimate_context_tokens", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
 async def estimate_context_tokens(messages: list) -> int:
     try:
         encoding = tiktoken.encoding_for_model("gpt-4")
@@ -29,6 +100,7 @@ async def estimate_context_tokens(messages: list) -> int:
         encoding = tiktoken.get_encoding("cl100k_base")
     return sum(len(encoding.encode(str(msg.content))) for msg in messages if hasattr(msg, 'content') and msg.content)
 
+@traceable(run_type="chain", name="node.summarize_history", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
 async def summarize_history(state: State):
     """Analyzes chat history and decides how to include context.
     
@@ -73,11 +145,12 @@ async def summarize_history(state: State):
     ])
     return {"conversation_summary": summary_response.content, "agent_answers": [{"__reset__": True}]}
 
+@traceable(run_type="chain", name="node.rewrite_query", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
 async def rewrite_query(state: State):
     """Analyzes user query and rewrites it for clarity, optionally using conversation context.
     
-    - Only includes conversation context if it's non-empty (i.e., >= 4 messages)
-    - Avoids polluting the query rewrite with insufficient context
+    - If question is clear: returns rewritten questions (or original if no rewrite needed)
+    - If unclear: returns a clarification prompt for human input
     """
     last_message = state["messages"][-1]
     conversation_summary = state.get("conversation_summary", "").strip()
@@ -104,10 +177,12 @@ async def rewrite_query(state: State):
     clarification = response.clarification_needed if response.clarification_needed and len(response.clarification_needed.strip()) > 10 else "I need more information to understand your question."
     return {"questionIsClear": False, "messages": [AIMessage(content=clarification)]}
 
+@traceable(run_type="chain", name="node.request_clarification", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
 async def request_clarification(state: State):
     """Placeholder node for human-in-the-loop interruption"""
     return {}
 
+@traceable(run_type="chain", name="route.after_rewrite", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
 async def route_after_rewrite(state: State) -> Literal["request_clarification", "agent"]:
     """Route to agent if question is clear, otherwise wait for human input"""
     if not state.get("questionIsClear", False):
@@ -118,6 +193,7 @@ async def route_after_rewrite(state: State) -> Literal["request_clarification", 
                 for idx, query in enumerate(state["rewrittenQuestions"])
             ]
 
+@traceable(run_type="chain", name="node.orchestrator", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
 async def orchestrator(state: AgentState):
     """Main agent logic: decides when to search, retrieve, and answer based on context and tool calls.
     
@@ -146,6 +222,7 @@ async def orchestrator(state: AgentState):
     tool_calls = response.tool_calls if hasattr(response, "tool_calls") else []
     return {"messages": [response], "tool_call_count": len(tool_calls) if tool_calls else 0, "iteration_count": 1}
 
+@traceable(run_type="chain", name="route.after_orchestrator", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
 async def route_after_orchestrator_call(state: AgentState) -> Literal["tool", "fallback_response", "collect_answer"]:
     """Determines next step after agent response: whether to call tools again, fallback, or collect answer."""
     iteration = state.get("iteration_count", 0)
@@ -162,6 +239,7 @@ async def route_after_orchestrator_call(state: AgentState) -> Literal["tool", "f
 
     return "tools"
 
+@traceable(run_type="chain", name="node.fallback_response", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
 async def fallback_response(state: AgentState):
     """Generates a fallback answer using all retrieved information when iteration or tool call limits are reached."""
     seen = set()
@@ -192,6 +270,7 @@ async def fallback_response(state: AgentState):
     response = await llm.ainvoke([SystemMessage(content=get_fallback_response_prompt()), HumanMessage(content=prompt_content)])
     return {"messages": [response]}
 
+@traceable(run_type="chain", name="route.should_compress_context", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
 async def should_compress_context(state: AgentState) -> Command[Literal["compress_context", "orchestrator"]]:
     """Determines whether to compress context based on token count and tool calls."""
     messages = state["messages"]
@@ -224,6 +303,7 @@ async def should_compress_context(state: AgentState) -> Command[Literal["compres
     goto = "compress_context" if current_tokens > max_allowed else "orchestrator"
     return Command(update={"retrieval_keys": updated_ids}, goto=goto)
 
+@traceable(run_type="chain", name="node.compress_context", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
 async def compress_context(state: AgentState):
     """Compresses conversation and retrieval history into a concise summary for future iterations."""
     messages = state["messages"]
@@ -264,6 +344,7 @@ async def compress_context(state: AgentState):
 
     return {"context_summary": new_summary, "messages": [RemoveMessage(id=m.id) for m in messages[1:]]}
 
+@traceable(run_type="chain", name="node.collect_answer", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
 async def collect_answer(state: AgentState):
     """Collects the final answer from the agent's messages after retrieval is complete."""
     last_message = state["messages"][-1]
@@ -274,6 +355,7 @@ async def collect_answer(state: AgentState):
         "agent_answers": [{"index": state["question_index"], "question": state["question"], "answer": answer}]
     }
 
+@traceable(run_type="chain", name="node.aggregate_answers", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
 async def aggregate_answers(state: State):
     """Aggregates multiple answers from different agent iterations into a single comprehensive response."""
     if not state.get("agent_answers"):
