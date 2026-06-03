@@ -1,6 +1,6 @@
 from langgraph.graph import MessagesState
 from pydantic import BaseModel, Field
-from typing import List, Annotated, Set
+from typing import List, Annotated, Optional, Set
 import operator
 
 def accumulate_or_reset(existing: List[dict], new: List[dict]) -> List[dict]:
@@ -32,11 +32,13 @@ class AgentState(MessagesState):
 
 class QueryAnalysis(BaseModel):
     is_clear: bool = Field(
-        description="Indicates if the user's question is clear and answerable."
+        description="Set to false ONLY if the query is purely casual chat (e.g., 'hello', 'do u drink?') or complete gibberish. Otherwise, set to true."
     )
     questions: List[str] = Field(
-        description="List of rewritten, self-contained questions."
+        default_factory=list,
+        description="List of optimized search queries extracting key entities/concepts. MUST be an empty array [] if is_clear is false."
     )
-    clarification_needed: str = Field(
-        description="Explanation if the question is unclear."
+    clarification_needed: Optional[str] = Field(
+        default="",
+        description="Explanation or polite response if the question is casual chat. Leave blank if is_clear is true."
     )

@@ -6,20 +6,7 @@ from llm.config import llm
 from langchain_core.messages import HumanMessage, ToolMessage
 import aiofiles
 
-try:
-    from langsmith import traceable
-except ImportError:
-    def traceable(*args, **kwargs):
-        if args and callable(args[0]) and not kwargs:
-            return args[0]
-
-        def _decorator(func):
-            return func
-
-        return _decorator
-
 @tool
-@traceable(run_type="tool", name="tool.search_child_chunks")
 async def search_child_chunks(query: str, limit: int) -> str:
     """Search for the top K most relevant child chunks.
 
@@ -29,7 +16,7 @@ async def search_child_chunks(query: str, limit: int) -> str:
     """
     try:
         print(f"[DEBUG] search_child_chunks called with query={query!r} limit={limit}")
-        results = child_vector_store.similarity_search(query, k=limit, score_threshold=0.3)
+        results = await child_vector_store.asimilarity_search(query, k=limit, score_threshold=0.3)
         if not results:
             print("[DEBUG] No relevant child chunks found")
             return "NO_RELEVANT_CHUNKS"
@@ -46,8 +33,8 @@ async def search_child_chunks(query: str, limit: int) -> str:
         print(f"[ERROR] search_child_chunks exception: {e}")
         return f"RETRIEVAL_ERROR: {str(e)}"
 
+
 @tool
-@traceable(run_type="tool", name="tool.retrieve_parent_chunks")
 async def retrieve_parent_chunks(parent_id: str) -> str:
     """Retrieve full parent chunks by their IDs.
 
@@ -62,7 +49,9 @@ async def retrieve_parent_chunks(parent_id: str) -> str:
         return "NO_PARENT_DOCUMENT"
 
     async with aiofiles.open(path, "r", encoding="utf-8") as f:
-        data = await json.load(f)
+        # FIX: json.load() is synchronous. Use json.loads() with await f.read()
+        file_content = await f.read()
+        data = json.loads(file_content)
 
     print(f"[DEBUG] Loaded parent document {file_name} (source={data.get('metadata', {}).get('source')})")
 
@@ -72,38 +61,46 @@ async def retrieve_parent_chunks(parent_id: str) -> str:
         f"Content: {data.get('page_content', '').strip()}"
     )
 
+
 if __name__ == "__main__":
-    # query = "What are the technical requirements for the project?"
-    # print(search_child_chunks(query, limit=3))
+    import asyncio
+    
+    async def main():
+        messages = [
+            HumanMessage("What are the technical requirements?")
+        ]
 
-    # parent_id = "Pharmacy-HiringAssignment-SwasthiQ_parent_0"
-    # print(retrieve_parent_chunks(parent_id))
-    messages = [
-        HumanMessage("What are the technical requirements?")
-    ]
+        # Step 1: LLM decides tool
+        ai_msg = await llm.bind_tools([search_child_chunks, retrieve_parent_chunks]).ainvoke(messages)
 
-    # Step 1: LLM decides tool
-    ai_msg = llm.bind_tools([search_child_chunks, retrieve_parent_chunks]).invoke(messages)
+        # Step 2: Execute tool
+        if ai_msg.tool_calls:
+            tool_call = ai_msg.tool_calls[0]
+            
+            # Use appropriate tool based on name
+            if tool_call["name"] == "search_child_chunks":
+                tool_result = await search_child_chunks.ainvoke(tool_call["args"])
+            else:
+                tool_result = await retrieve_parent_chunks.ainvoke(tool_call["args"])
 
-    # Step 2: Execute tool
-    tool_call = ai_msg.tool_calls[0]
+            # Step 3: Return tool output to model
+            messages.extend([
+                ai_msg,
+                ToolMessage(
+                    content=str(tool_result),
+                    tool_call_id=tool_call["id"]
+                )
+            ])
 
-    tool_result = search_child_chunks.invoke(tool_call["args"])
+            # Step 4: Final answer
+            final = await llm.bind_tools([search_child_chunks, retrieve_parent_chunks]).ainvoke(messages)
 
-    # Step 3: Return tool output to model
-    messages.extend([
-        ai_msg,
-        ToolMessage(
-            content=str(tool_result),
-            tool_call_id=tool_call["id"]
-        )
-    ])
+            if final.tool_calls:
+                print("Model requested another tool call, which should not happen in this test.")
+                print("Tool calls:", final.tool_calls)
+            else:
+                print(final.content)
+        else:
+            print("No tool calls generated.")
 
-    # Step 4: Final answer
-    final = llm.bind_tools([search_child_chunks, retrieve_parent_chunks]).invoke(messages)
-
-    if final.tool_calls:
-        print("Model requested another tool call, which should not happen in this test.")
-        print("Tool calls:", final.tool_calls)
-    else:
-        print(final.content[0]['text'])
+    asyncio.run(main())

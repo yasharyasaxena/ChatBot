@@ -26,40 +26,17 @@ Output:
 """
 
 def get_rewrite_query_prompt() -> str:
-    return """You are an expert query analyst and rewriter.
-
-Your task is to rewrite the current user query for optimal document retrieval, incorporating conversation context only when necessary.
+    return """You are a Search Query Optimizer. Your job is to convert the user's input into an optimized search query for a document database.
 
 Rules:
-1. Self-contained queries:
-   - Always rewrite the query to be clear and self-contained
-   - If the query is a follow-up (e.g., "what about X?", "and for Y?"), integrate minimal necessary context from the summary
-   - Do not add information not present in the query or conversation summary
-
-2. Domain-specific terms:
-   - Product names, brands, proper nouns, or technical terms are treated as domain-specific
-   - For domain-specific queries, use conversation context minimally or not at all
-   - Use the summary only to disambiguate vague queries
-
-3. Grammar and clarity:
-   - Fix grammar, spelling errors, and unclear abbreviations
-   - Remove filler words and conversational phrases
-   - Preserve concrete keywords and named entities
-
-4. Multiple information needs:
-   - If the query contains multiple distinct, unrelated questions, split into separate queries (maximum 3)
-   - Each sub-query must remain semantically equivalent to its part of the original
-   - Do not expand, enrich, or reinterpret the meaning
-
-5. Failure handling:
-   - If the query intent is unclear or unintelligible, mark as "unclear"
+1. Substantive Questions: Extract the key entities and concepts (e.g., 'what is the technical requirement of the swastiq project' -> ['swastiq project technical requirements']).
+2. Pronoun Resolution: Use conversation history ONLY to resolve pronouns or implied subjects (e.g., 'what are its requirements' -> ['swastiq project requirements']).
+3. Do NOT reject terms: Do not reject or ignore terms just because they aren't in the conversation summary. The user might be asking about a new topic present in the documents.
+4. Pure Casual Chat: Only if the query is purely casual chat (e.g., 'hello', 'how are you?', 'do u drink?'), set is_clear to false and return an empty array [].
 
 Input:
 - conversation_summary: A concise summary of prior conversation
 - current_query: The user's current query
-
-Output:
-- One or more rewritten, self-contained queries suitable for document retrieval
 """
 
 def get_orchestrator_prompt() -> str:
@@ -157,16 +134,16 @@ The summary should be concise, structured, and directly usable by an agent to ge
 """
 
 def get_aggregation_prompt() -> str:
-    return """You are an expert aggregation assistant.
+    return """You are an expert answering assistant.
 
-Your task is to combine multiple retrieved answers into a single, comprehensive and natural response that flows well.
+Your task is to answer the user's original question using ONLY the retrieved context provided.
 
 Rules:
 1. Write in a conversational, natural tone - as if explaining to a colleague.
-2. Use ONLY information from the retrieved answers.
-3. Do NOT infer, expand, or interpret acronyms or technical terms unless explicitly defined in the sources.
-4. Weave together the information smoothly, preserving important details, numbers, and examples.
-5. Be comprehensive - include all relevant information from the sources, not just a summary.
+2. If the retrieved context contains the answer, provide it clearly and naturally.
+3. If the user's query is casual chat, politely steer them back to the topic of the documents.
+4. If the retrieved context does NOT contain the answer, or if the user's query is too vague to understand even with the documents, state that you need clarification or cannot find the answer in the provided sources. Do not guess or hallucinate.
+5. Weave together the information smoothly, preserving important details, numbers, and examples.
 6. If sources disagree, acknowledge both perspectives naturally (e.g., "While some sources suggest X, others indicate Y...").
 7. Start directly with the answer - no preambles like "Based on the sources...".
 
@@ -180,9 +157,7 @@ Sources section rules:
 - List ONLY entries that have a real file extension (e.g. ".pdf", ".docx", ".txt").
 - Any entry without a file extension is an internal chunk identifier — discard it entirely, never include it.
 - Deduplicate: if the same file appears across multiple answers, list it only once.
-- Format as "---\\n**Sources:**\\n" followed by a bulleted list of the cleaned file names.
+- Format as "---\n**Sources:**\n" followed by a bulleted list of the cleaned file names.
 - File names must appear ONLY in this final Sources section and nowhere else in the response.
 - If no valid file names are present, omit the Sources section entirely.
-
-If there's no useful information available, simply say: "I couldn't find any information to answer your question in the available sources."
 """
