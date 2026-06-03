@@ -35,8 +35,8 @@ def index_documents():
     parent_splitter = MarkdownHeaderTextSplitter(headers_to_split_on=headers_to_split_on, strip_headers=False)
     child_splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=100)
 
-    min_parent_size = 2000
-    max_parent_size = 4000
+    min_parent_size = 1000
+    max_parent_size = 2000
 
     all_parent_pairs, all_child_chunks = [], []
     md_files = sorted(glob.glob(os.path.join(MARKDOWN_DIR, "*.md")))

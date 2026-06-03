@@ -1,4 +1,5 @@
 from langgraph.types import Send, Command
+from langgraph.graph import END
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, RemoveMessage, ToolMessage
 from typing import Any, Callable, Literal, Set
 from agent.prompts import (
@@ -10,7 +11,7 @@ from agent.prompts import (
     get_aggregation_prompt
 )
 from tools.tools import search_child_chunks, retrieve_parent_chunks
-from llm.config import llm
+from llm.config import llm, utility_llm
 from agent.states import State, AgentState, QueryAnalysis
 import tiktoken
 
@@ -26,8 +27,8 @@ except ImportError:
 
         return _decorator
 
-MAX_TOOL_CALLS = 8
-MAX_ITERATIONS = 10
+MAX_TOOL_CALLS = 5
+MAX_ITERATIONS = 7
 BASE_TOKEN_THRESHOLD = 2000
 TOKEN_GROWTH_FACTOR = 0.9
 TOKEN_LIMIT_FOR_RAW = 1000
@@ -139,7 +140,7 @@ async def summarize_history(state: State):
         role = "User" if isinstance(msg, HumanMessage) else "Assistant"
         conversation += f"{role}: {msg.content}\n"
 
-    summary_response = await llm.with_config(temperature=0.2).ainvoke([
+    summary_response = await utility_llm.with_config(temperature=0.2).ainvoke([
         SystemMessage(content=get_conversation_summary_prompt()), 
         HumanMessage(content=conversation)
     ])
@@ -183,15 +184,23 @@ async def request_clarification(state: State):
     return {}
 
 @traceable(run_type="chain", name="route.after_rewrite", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
-async def route_after_rewrite(state: State) -> Literal["request_clarification", "agent"]:
-    """Route to agent if question is clear, otherwise wait for human input"""
-    if not state.get("questionIsClear", False):
-        return "request_clarification"
-    else:
-        return [
-                Send("agent", {"question": query, "question_index": idx, "messages": []})
-                for idx, query in enumerate(state["rewrittenQuestions"])
-            ]
+def route_after_rewrite(state: State):
+    last_message = state["messages"][-1]
+    
+    if hasattr(last_message, "additional_kwargs") and last_message.additional_kwargs.get("is_in_domain") is False:
+        return END
+
+    if state.get("questionIsClear"):
+        sends = []
+        for q in state["rewrittenQuestions"]:
+            sends.append(Send("agent", {
+                "question": q, 
+                "question_index": len(sends), 
+                "messages": state["messages"]
+            }))
+        return sends
+        
+    return "request_clarification"
 
 @traceable(run_type="chain", name="node.orchestrator", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
 async def orchestrator(state: AgentState):
@@ -214,8 +223,7 @@ async def orchestrator(state: AgentState):
     )
     if not state.get("messages"):
         human_msg = HumanMessage(content=state["question"])
-        force_search = HumanMessage(content="YOU MUST CALL 'search_child_chunks' AS THE FIRST STEP TO ANSWER THIS QUESTION.")
-        response = await llm_with_tools.ainvoke([sys_msg] + summary_injection + [human_msg, force_search])
+        response = await llm_with_tools.ainvoke([sys_msg] + summary_injection + [human_msg])
         return {"messages": [human_msg, response], "tool_call_count": len(response.tool_calls or []), "iteration_count": 1}
 
     response = await llm_with_tools.ainvoke([sys_msg] + summary_injection + state["messages"])
@@ -327,7 +335,7 @@ async def compress_context(state: AgentState):
             tool_name = getattr(msg, "name", "tool")
             conversation_text += f"[TOOL RESULT — {tool_name}]\n{msg.content}\n\n"
 
-    summary_response = await llm.ainvoke([SystemMessage(content=get_context_compression_prompt()), HumanMessage(content=conversation_text)])
+    summary_response = await utility_llm.ainvoke([SystemMessage(content=get_context_compression_prompt()), HumanMessage(content=conversation_text)])
     new_summary = summary_response.content
 
     retrieved_ids: Set[str] = state.get("retrieval_keys", set())

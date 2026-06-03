@@ -48,6 +48,6 @@ def pdf_to_markdown(pdf_folder: str, output_folder: str):
 
 
 if __name__ == "__main__":
-    pdf_folder = r"../docs"
-    output_folder = r"../markdown_files"
+    pdf_folder = r"./docs"
+    output_folder = r"./markdown_files"
     pdf_to_markdown(pdf_folder, output_folder)

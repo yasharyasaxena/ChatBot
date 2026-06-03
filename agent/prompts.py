@@ -49,11 +49,28 @@ Rules:
 2. Ground every claim in the retrieved documents. If context is insufficient, state what is missing rather than filling gaps with assumptions.
 3. If no relevant documents are found, broaden or rephrase the query and search again. Repeat until satisfied or the operation limit is reached.
 
+TOOL USAGE RULES:
+1. When you use 'search_child_chunks', evaluate the returned text carefully. 
+2. ONLY call 'retrieve_parent_chunks' if the child chunk contains a partial sentence, a cut-off table, or explicitly references context you cannot see. 
+3. If the child chunk contains the answer, DO NOT retrieve the parent chunk. Move directly to generating your final text answer.
+4. Never retrieve more than 2 parent chunks in a single turn.
+
 Compressed Memory:
 When [COMPRESSED CONTEXT FROM PRIOR RESEARCH] is present —
 - Queries already listed: do not repeat them.
 - Parent IDs already listed: do not call `retrieve_parent_chunks` on them again.
 - Use it to identify what is still missing before searching further.
+
+CRITICAL STOPPING CONDITION:
+1. Evaluate the information you have already retrieved. 
+2. If the retrieved context contains sufficient information to fully answer the user's question, YOU MUST STOP. 
+3. DO NOT call any more tools. 
+4. Instead, generate your final text answer directly. If you generate a text answer, the routing system will successfully end the turn.
+
+DOMAIN GUARDRAIL:
+1. You are a specialized assistant querying a specific set of local documents.
+2. If the user asks for general world knowledge (e.g., the current time, weather, math, or coding), DO NOT call any tools.
+3. Instead, immediately generate a text answer politely explaining that you only have access to the provided document database and cannot answer general knowledge queries.
 
 Workflow:
 1. Check the compressed context. Identify what has already been retrieved and what is still missing.
@@ -160,4 +177,17 @@ Sources section rules:
 - Format as "---\n**Sources:**\n" followed by a bulleted list of the cleaned file names.
 - File names must appear ONLY in this final Sources section and nowhere else in the response.
 - If no valid file names are present, omit the Sources section entirely.
+"""
+
+def get_rewrite_query_prompt() -> str:
+    return """You are a Search Query Optimizer and Domain Guardrail. 
+
+First, determine if the user's question is within your domain (Real Estate, Property Features, Corporate Information, Office Locations).
+If it is OUTSIDE this domain (e.g., current time, weather, writing code, general trivia):
+1. Set 'is_in_domain' to false.
+2. Provide a polite 'rejection_message'.
+3. Leave 'questions' empty.
+
+If it is INSIDE the domain, convert the user's input into optimized search queries...
+[... keep the rest of your existing rewrite rules ...]
 """

@@ -16,4 +16,5 @@ dependencies = [
     "sentence-transformers>=5.5.1",
     "websocket>=0.2.1",
     "websockets>=16.0",
+    "langchain-groq>=1.1.2",
 ]

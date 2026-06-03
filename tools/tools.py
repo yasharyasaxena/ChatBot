@@ -7,7 +7,7 @@ from langchain_core.messages import HumanMessage, ToolMessage
 import aiofiles
 
 @tool
-async def search_child_chunks(query: str, limit: int) -> str:
+async def search_child_chunks(query: str, limit: int = 3) -> str:
     """Search for the top K most relevant child chunks.
 
     Args:
@@ -49,16 +49,20 @@ async def retrieve_parent_chunks(parent_id: str) -> str:
         return "NO_PARENT_DOCUMENT"
 
     async with aiofiles.open(path, "r", encoding="utf-8") as f:
-        # FIX: json.load() is synchronous. Use json.loads() with await f.read()
         file_content = await f.read()
         data = json.loads(file_content)
 
     print(f"[DEBUG] Loaded parent document {file_name} (source={data.get('metadata', {}).get('source')})")
 
+    raw_content = data.get('page_content', '').strip()
+    
+    # Hard limit to ~3000 chars (approx 750 tokens) just in case a parent chunk is too large
+    truncated_content = raw_content[:3000] + ("...\n[CONTENT TRUNCATED]" if len(raw_content) > 3000 else "")
+
     return (
         f"Parent ID: {parent_id}\n"
         f"File Name: {data.get('metadata', {}).get('source', 'unknown')}\n"
-        f"Content: {data.get('page_content', '').strip()}"
+        f"Content: {truncated_content}"
     )
 
 
