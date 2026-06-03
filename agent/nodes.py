@@ -1,5 +1,4 @@
 from langgraph.types import Send, Command
-from langgraph.graph import END
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, RemoveMessage, ToolMessage
 from typing import Any, Callable, Literal, Set
 from agent.prompts import (
@@ -184,23 +183,15 @@ async def request_clarification(state: State):
     return {}
 
 @traceable(run_type="chain", name="route.after_rewrite", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
-def route_after_rewrite(state: State):
-    last_message = state["messages"][-1]
-    
-    if hasattr(last_message, "additional_kwargs") and last_message.additional_kwargs.get("is_in_domain") is False:
-        return END
-
-    if state.get("questionIsClear"):
-        sends = []
-        for q in state["rewrittenQuestions"]:
-            sends.append(Send("agent", {
-                "question": q, 
-                "question_index": len(sends), 
-                "messages": state["messages"]
-            }))
-        return sends
-        
-    return "request_clarification"
+async def route_after_rewrite(state: State) -> Literal["request_clarification", "agent"]:
+    """Route to agent if question is clear, otherwise wait for human input"""
+    if not state.get("questionIsClear", False):
+        return "request_clarification"
+    else:
+        return [
+                Send("agent", {"question": query, "question_index": idx, "messages": []})
+                for idx, query in enumerate(state["rewrittenQuestions"])
+            ]
 
 @traceable(run_type="chain", name="node.orchestrator", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
 async def orchestrator(state: AgentState):

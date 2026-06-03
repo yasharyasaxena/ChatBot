@@ -165,6 +165,10 @@ async def chat(websocket: WebSocket, session_id: str):
                     "message": clarification_msg  # Send this so the frontend can display it!
                 }))
             else:
+                last_msg = current_state.values["messages"][-1]
+                if hasattr(last_msg, "additional_kwargs") and last_msg.additional_kwargs.get("is_in_domain") is False:
+                    final_answer = last_msg.content
+                    await websocket.send_text(json.dumps({"type": "token", "content": final_answer}))
                 await websocket.send_text(
                     json.dumps({"type": "end", "final": final_answer})
                 )

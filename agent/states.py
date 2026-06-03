@@ -32,17 +32,13 @@ class AgentState(MessagesState):
 
 class QueryAnalysis(BaseModel):
     is_clear: bool = Field(
-        description="Set to false ONLY if the query is purely casual chat or complete gibberish."
-    )
-    is_in_domain: bool = Field(
-        default=True,
-        description="Set to True if the query is about real estate, property details, offices, or company info. Set to False if it is about general knowledge, weather, time, coding, or math."
-    )
-    rejection_message: str = Field(
-        default="",
-        description="If is_in_domain is False, draft a polite 1-sentence message explaining that you only have access to specific property and corporate documents."
+        description="Set to false ONLY if the query is purely casual chat (e.g., 'hello', 'do u drink?') or complete gibberish. Otherwise, set to true."
     )
     questions: List[str] = Field(
         default_factory=list,
-        description="List of optimized search queries. Empty if not in domain."
+        description="List of optimized search queries extracting key entities/concepts. MUST be an empty array [] if is_clear is false."
+    )
+    clarification_needed: Optional[str] = Field(
+        default="",
+        description="Explanation or polite response if the question is casual chat. Leave blank if is_clear is true."
     )

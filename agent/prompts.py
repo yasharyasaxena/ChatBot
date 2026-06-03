@@ -178,16 +178,3 @@ Sources section rules:
 - File names must appear ONLY in this final Sources section and nowhere else in the response.
 - If no valid file names are present, omit the Sources section entirely.
 """
-
-def get_rewrite_query_prompt() -> str:
-    return """You are a Search Query Optimizer and Domain Guardrail. 
-
-First, determine if the user's question is within your domain (Real Estate, Property Features, Corporate Information, Office Locations).
-If it is OUTSIDE this domain (e.g., current time, weather, writing code, general trivia):
-1. Set 'is_in_domain' to false.
-2. Provide a polite 'rejection_message'.
-3. Leave 'questions' empty.
-
-If it is INSIDE the domain, convert the user's input into optimized search queries...
-[... keep the rest of your existing rewrite rules ...]
-"""
