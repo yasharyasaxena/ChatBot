@@ -1,3 +1,4 @@
+from datetime import datetime
 import uuid
 import json
 import os
@@ -34,6 +35,24 @@ STATUS_MESSAGES = {
     "collect_answer": "Drafting answer...",
     "aggregate_answers": "Finalizing response..."
 }
+
+def make_serializable(obj):
+    if hasattr(obj, "model_dump"):  # Pydantic v2
+        return make_serializable(obj.model_dump())
+
+    if hasattr(obj, "dict"):  # Pydantic v1
+        return make_serializable(obj.dict())
+
+    if isinstance(obj, dict):
+        return {k: make_serializable(v) for k, v in obj.items()}
+
+    if isinstance(obj, (list, tuple)):
+        return [make_serializable(v) for v in obj]
+
+    if isinstance(obj, (datetime, uuid.UUID)):
+        return str(obj)
+
+    return obj
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -127,18 +146,17 @@ async def chat(websocket: WebSocket, session_id: str):
 
                 # 1. STREAM TOKENS
                 if kind == "on_chat_model_stream":
-                    pass
-                    # chunk = event["data"]["chunk"].content
-                    # if chunk:
-                    #     await websocket.send_text(
-                    #         json.dumps({"type": "token", "content": chunk})
-                    #     )
+                    chunk = event["data"]["chunk"].content
+                    if chunk:
+                        await websocket.send_text(
+                            json.dumps({"type": "token", "content": chunk, "node": event["metadata"]["langgraph_node"]})
+                        )
                 
                 # 2. STREAM AGENT STATUS UPDATES
                 elif kind in ["on_chain_start", "on_tool_start"]:
                     if name in STATUS_MESSAGES:
                         await websocket.send_text(
-                            json.dumps({"type": "status", "message": STATUS_MESSAGES[name]})
+                            json.dumps({"type": "status", "message": STATUS_MESSAGES[name], "node": name})
                         )
 
                 # 3. HANDLE CLARIFICATION INTERRUPTIONS

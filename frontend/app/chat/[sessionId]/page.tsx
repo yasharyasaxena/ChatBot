@@ -8,8 +8,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { useParams } from "next/navigation";
 import { SendHorizontal, Sparkles } from "lucide-react";
 
+import MarkdownRenderer from "@/components/markdown";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -20,11 +22,70 @@ type ChatMessage = {
   content: string;
 };
 
-type ChatSessionPageProps = {
-  params: {
-    sessionId: string;
-  };
-};
+type WSMessage =
+  | {
+      type: "status";
+      node: Status;
+    }
+  | {
+      type: "clarification_needed";
+      message: string;
+    }
+  | {
+      type: "token";
+      node: string;
+      content: string;
+    }
+  | {
+      type: "end";
+      final: string;
+    }
+  | {
+      type: "error";
+      message: string;
+    };
+
+enum Status {
+  SummarizeHistory = "summarize_history",
+  RewriteQuery = "rewrite_query",
+  Orchestrator = "orchestrator",
+  SearchChildChunks = "search_child_chunks",
+  RetrieveParentChunks = "retrieve_parent_chunks",
+  CompressContext = "compress_context",
+  FallbackResponse = "fallback_response",
+  CollectAnswer = "collect_answer",
+  AggregateAnswers = "aggregate_answers",
+}
+
+const StatusMessages = {
+  [Status.SummarizeHistory]: "Analyzing conversation history...",
+  [Status.RewriteQuery]: "Understanding your question...",
+  [Status.Orchestrator]: "Evaluating data requirements...",
+  [Status.SearchChildChunks]: "Searching knowledge base...",
+  [Status.RetrieveParentChunks]: "Reading document context...",
+  [Status.CompressContext]: "Synthesizing retrieved information...",
+  [Status.FallbackResponse]: "Drafting alternative response...",
+  [Status.CollectAnswer]: "Drafting answer...",
+  [Status.AggregateAnswers]: "Finalizing response...",
+} as const;
+
+// const colorMap = {
+//   [MessageType.Status]: "text-muted-foreground",
+//   [MessageType.Token]: "text-foreground",
+//   [MessageType.End]: "text-primary",
+// } as const;
+
+const statusColorMap = {
+  [Status.SummarizeHistory]: "text-blue-500",
+  [Status.RewriteQuery]: "text-green-500",
+  [Status.Orchestrator]: "text-yellow-500",
+  [Status.SearchChildChunks]: "text-purple-500",
+  [Status.RetrieveParentChunks]: "text-pink-500",
+  [Status.CompressContext]: "text-cyan-500",
+  [Status.FallbackResponse]: "text-orange-500",
+  [Status.CollectAnswer]: "text-teal-500",
+  [Status.AggregateAnswers]: "text-red-500",
+} as const;
 
 const starterCopy = [
   "Ask about a brochure, compare properties, or request a summary.",
@@ -38,10 +99,14 @@ function createId() {
   );
 }
 
-export default function ChatSessionPage({ params }: ChatSessionPageProps) {
+export default function ChatSessionPage() {
   const [draft, setDraft] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isSending, setIsSending] = useState(false);
+  const [status, setStatus] = useState<Status | null>(null);
+
+  const { sessionId } = useParams();
+  const socketRef = useRef<WebSocket | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
 
@@ -76,10 +141,99 @@ export default function ChatSessionPage({ params }: ChatSessionPageProps) {
     }
   }, [hasMessages]);
 
+  useEffect(() => {
+    const socket = new WebSocket(
+      `${process.env.NEXT_PUBLIC_WS_URL}/ws/${sessionId}`,
+    );
+
+    socket.onopen = () => {
+      console.log("Connected");
+    };
+
+    socket.onmessage = (event) => {
+      const data: WSMessage = JSON.parse(event.data);
+
+      console.log("Received message:", data);
+
+      switch (data.type) {
+        case "status":
+          setStatus(data.node);
+          break;
+
+        case "token":
+          if (data.node !== "aggregate_answers") break;
+          setMessages((prev) => {
+            const copy = [...prev];
+
+            const last = copy[copy.length - 1];
+
+            if (last?.role === "ai") {
+              copy[copy.length - 1] = {
+                ...last,
+                content: last.content + data.content,
+              };
+            }
+
+            return copy;
+          });
+
+          break;
+
+        case "clarification_needed":
+          setIsSending(false);
+          setStatus(null);
+          setMessages((prev) => {
+            const copy = [...prev];
+
+            const last = copy[copy.length - 1];
+
+            if (last?.role === "ai") {
+              copy[copy.length - 1] = {
+                ...last,
+                content: last.content + data.message,
+              };
+            }
+
+            return copy;
+          });
+          break;
+
+        case "end":
+          setStatus(null);
+          setIsSending(false);
+          break;
+
+        case "error":
+          setIsSending(false);
+          break;
+      }
+    };
+
+    socket.onerror = (err) => {
+      console.error(err);
+      setIsSending(false);
+    };
+
+    socket.onclose = () => {
+      console.log("Disconnected");
+    };
+
+    socketRef.current = socket;
+
+    return () => {
+      socket.close();
+    };
+  }, [sessionId]);
+
   const submitMessage = () => {
     const trimmed = draft.trim();
 
     if (!trimmed || isSending) {
+      return;
+    }
+
+    if (!socketRef.current || socketRef.current.readyState !== WebSocket.OPEN) {
+      console.error("Socket not connected");
       return;
     }
 
@@ -89,22 +243,22 @@ export default function ChatSessionPage({ params }: ChatSessionPageProps) {
       content: trimmed,
     };
 
-    setIsSending(true);
-    setMessages((current) => [...current, userMessage]);
-    setDraft("");
+    const aiPlaceholder: ChatMessage = {
+      id: createId(),
+      role: "ai",
+      content: "",
+    };
 
-    window.setTimeout(() => {
-      setMessages((current) => [
-        ...current,
-        {
-          id: createId(),
-          role: "ai",
-          content:
-            "I can help with that. Share the document details you want to compare and I will break them down clearly.",
-        },
-      ]);
-      setIsSending(false);
-    }, 450);
+    setMessages((prev) => [...prev, userMessage, aiPlaceholder]);
+
+    setDraft("");
+    setIsSending(true);
+
+    socketRef.current.send(
+      JSON.stringify({
+        message: trimmed,
+      }),
+    );
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -139,7 +293,7 @@ export default function ChatSessionPage({ params }: ChatSessionPageProps) {
               <div className="w-full space-y-4 pt-4 sm:pt-6">
                 <div className="mx-auto flex w-full max-w-3xl items-center justify-between border-b border-border/60 pb-4 text-sm text-muted-foreground">
                   <span>DocChat room</span>
-                  <span>{params.sessionId}</span>
+                  <span>{sessionId}</span>
                 </div>
 
                 <div className="mx-auto w-full max-w-3xl space-y-4">
@@ -159,16 +313,30 @@ export default function ChatSessionPage({ params }: ChatSessionPageProps) {
                             AI
                           </div>
                         ) : null}
-
-                        <div
-                          className={cn(
-                            "max-w-[min(100%,42rem)] rounded-3xl border px-4 py-3 text-sm leading-6 shadow-sm sm:px-5 sm:py-4",
-                            isHuman
-                              ? "rounded-br-md border-primary/20 bg-primary text-primary-foreground"
-                              : "rounded-bl-md border-border/70 bg-card text-foreground",
-                          )}
-                        >
-                          {message.content}
+                        <div className="flex max-w-[min(100%,42rem)] flex-col gap-1">
+                          {!isHuman &&
+                          isSending &&
+                          status &&
+                          message.id === messages[messages.length - 1]?.id ? (
+                            <div
+                              className={cn(
+                                "max-w-3xl text-sm",
+                                statusColorMap[status],
+                              )}
+                            >
+                              {StatusMessages[status]}
+                            </div>
+                          ) : null}
+                          <div
+                            className={cn(
+                              "max-w-[min(100%,42rem)] rounded-3xl border px-4 py-3 text-sm leading-6 shadow-sm sm:px-5 sm:py-4",
+                              isHuman
+                                ? "rounded-br-md border-primary/20 bg-primary text-primary-foreground"
+                                : "rounded-bl-md border-border/70 bg-card text-foreground",
+                            )}
+                          >
+                            <MarkdownRenderer content={message.content} />
+                          </div>
                         </div>
 
                         {isHuman ? (
