@@ -14,10 +14,12 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 # Initialize LLM
 if GEMINI and GEMINI_API_KEY:
     GEMINI_MODEL_NAME = os.getenv("GEMINI_MODEL_NAME", "gemini-2.5-flash")
-    llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash", temperature=0)
+    llm = ChatGoogleGenerativeAI(model="GEMINI_MODEL_NAME", temperature=0)
 elif GROQ and GROQ_API_KEY:
-    llm = ChatGroq(model="llama-3.3-70b-versatile", temperature=0)
-    utility_llm = ChatGroq(model="llama-3.1-8b-instant", temperature=0)
+    GROQ_MODEL_NAME = os.getenv("GROQ_MODEL_NAME", "llama-3.3-70b-versatile")
+    GROQ_UTILITY_MODEL_NAME = os.getenv("GROQ_UTILITY_MODEL_NAME", "llama-3.1-8b-instant")
+    llm = ChatGroq(model="GROQ_MODEL_NAME", temperature=0)
+    utility_llm = ChatGroq(model="GROQ_UTILITY_MODEL_NAME", temperature=0)
 else:
     llm = ChatOllama(model=OLLAMA_MODEL_NAME, temperature=0)
 
