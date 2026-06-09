@@ -1,4 +1,3 @@
-from datetime import datetime
 import uuid
 import json
 import os
@@ -15,7 +14,8 @@ from dotenv import load_dotenv
 import logging
 load_dotenv()
 
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logging.getLogger("langchain_core").setLevel(logging.WARNING)
+logging.basicConfig(level=logging.INFO, format='[%(asctime)s] [%(levelname)s] : %(message)s')
 
 if "LANGSMITH_TRACING_V2" not in os.environ:
     if "LANGSMITH_TRACING" in os.environ:
@@ -163,7 +163,7 @@ async def chat(websocket: WebSocket, session_id: str):
                 }))
             else:
                 last_msg = current_state.values["messages"][-1]
-                logging.info(f"[{session_id}] Final message: {last_msg.content}")
+                logging.info(f"[{session_id}] Final answer generated!")
                 if hasattr(last_msg, "additional_kwargs") and last_msg.additional_kwargs.get("is_in_domain") is False:
                     final_answer = last_msg.content
                     await websocket.send_text(json.dumps({"type": "token", "content": final_answer}))

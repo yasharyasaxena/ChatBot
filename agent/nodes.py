@@ -223,13 +223,13 @@ async def orchestrator(state: AgentState):
     )
     if not state.get("messages"):
         human_msg = HumanMessage(content=state["question"])
+        logger.info(f"Initial agent invocation with question: {state['question']}")
         response = await llm_with_tools.ainvoke([sys_msg] + summary_injection + [human_msg])
-        logger.info(f"Initial agent response: {response.content if hasattr(response, 'content') else str(response)}")
         return {"messages": [human_msg, response], "tool_call_count": len(response.tool_calls or []), "iteration_count": 1}
 
     response = await llm_with_tools.ainvoke([sys_msg] + summary_injection + state["messages"])
     tool_calls = response.tool_calls if hasattr(response, "tool_calls") else []
-    logger.info(f"Subsequent agent response: {response.content if hasattr(response, 'content') else str(response)}")
+    logger.info(f"Subsequent agent invocation with messages: {len(state['messages'])}")
     return {"messages": [response], "tool_call_count": len(tool_calls) if tool_calls else 0, "iteration_count": 1}
 
 @traceable(run_type="chain", name="route.after_orchestrator", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
@@ -277,8 +277,8 @@ async def fallback_response(state: AgentState):
         f"{context_text}\n\n"
         f"INSTRUCTION:\nProvide the best possible answer using only the data above."
     )
+    logger.info(f"Generating fallback response with context length: {len(context_text.split())} words.")
     response = await llm.ainvoke([SystemMessage(content=get_fallback_response_prompt()), HumanMessage(content=prompt_content)])
-    logger.info(f"Generated fallback response: {response.content if hasattr(response, 'content') else str(response)}")
     return {"messages": [response]}
 
 @traceable(run_type="chain", name="route.should_compress_context", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
@@ -355,7 +355,7 @@ async def compress_context(state: AgentState):
             block += "Search queries already run:\n" + "\n".join(f"- {q}" for q in search_queries) + "\n"
         new_summary += block
 
-    logger.info(f"Generated context summary: {new_summary}")
+    logger.info(f"Generated context summary with length: {len(new_summary.split())} words. Retrieved IDs included in summary: {len(retrieved_ids)}")
     return {"context_summary": new_summary, "messages": [RemoveMessage(id=m.id) for m in messages[1:]]}
 
 @traceable(run_type="chain", name="node.collect_answer", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
@@ -364,7 +364,7 @@ async def collect_answer(state: AgentState):
     last_message = state["messages"][-1]
     is_valid = isinstance(last_message, AIMessage) and last_message.content and not last_message.tool_calls
     answer = last_message.content if is_valid else "Unable to generate an answer."
-    logger.info(f"Collected final answer: {answer}")
+    logger.info(f"Collected final answer. Valid: {is_valid}, Answer length: {len(answer.split())} words.")
     return {
         "final_answer": answer,
         "agent_answers": [{"index": state["question_index"], "question": state["question"], "answer": answer}]
@@ -384,5 +384,5 @@ async def aggregate_answers(state: State):
 
     user_message = HumanMessage(content=f"""Original user question: {state["originalQuery"]}\nRetrieved answers:{formatted_answers}""")
     synthesis_response = await llm.ainvoke([SystemMessage(content=get_aggregation_prompt()), user_message])
-    logger.info(f"Generated aggregated response: {synthesis_response.content}")
+    logger.info(f"Generated aggregated response. Response length: {len(synthesis_response.content.split())} words.")
     return {"messages": [AIMessage(content=synthesis_response.content)]}
