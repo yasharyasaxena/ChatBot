@@ -12,7 +12,10 @@ from langgraph.checkpoint.mongodb import MongoDBSaver
 
 from agent.graph import build_graph
 from dotenv import load_dotenv
+import logging
 load_dotenv()
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
 if "LANGSMITH_TRACING_V2" not in os.environ:
     if "LANGSMITH_TRACING" in os.environ:
@@ -48,12 +51,12 @@ async def lifespan(app: FastAPI):
     )
 
     agent_graph = build_graph(checkpointer)
-    print(f"Agent graph compiled with MongoDB checkpointer (db={MONGODB_DB}).")
+    logging.info(f"Agent graph compiled with MongoDB checkpointer (db={MONGODB_DB}).")
 
     yield
 
     mongo_client.close()
-    print("MongoDB connection closed.")
+    logging.info("MongoDB connection closed.")
 
 
 app = FastAPI(title="RAG Chatbot", lifespan=lifespan)
@@ -103,6 +106,7 @@ async def chat(websocket: WebSocket, session_id: str):
                 continue
 
             if awaiting_clarification:
+                logging.info(f"[{session_id}] Updating state with clarification: {user_text}")
                 await agent_graph.aupdate_state(
                     config,
                     {"messages": [HumanMessage(content=user_text)]},
@@ -111,6 +115,7 @@ async def chat(websocket: WebSocket, session_id: str):
                 invoke_input = None
                 awaiting_clarification = False
             else:
+                logging.info(f"[{session_id}] Received message: {user_text}")
                 invoke_input = {
                     "messages": [HumanMessage(content=user_text)],
                     "originalQuery": user_text,
@@ -151,12 +156,14 @@ async def chat(websocket: WebSocket, session_id: str):
                 
                 clarification_msg = current_state.values["messages"][-1].content
                 
+                logging.info(f"[{session_id}] Requesting clarification: {clarification_msg}")
                 await websocket.send_text(json.dumps({
                     "type": "clarification_needed",
                     "message": clarification_msg,
                 }))
             else:
                 last_msg = current_state.values["messages"][-1]
+                logging.info(f"[{session_id}] Final message: {last_msg.content}")
                 if hasattr(last_msg, "additional_kwargs") and last_msg.additional_kwargs.get("is_in_domain") is False:
                     final_answer = last_msg.content
                     await websocket.send_text(json.dumps({"type": "token", "content": final_answer}))
@@ -165,10 +172,10 @@ async def chat(websocket: WebSocket, session_id: str):
                 )
 
     except WebSocketDisconnect:
-        print(f"[{session_id}] disconnected.")
+        logging.info(f"[{session_id}] disconnected.")
     except Exception as e:
-        print(f"[{session_id}] error: {e!r}")
+        logging.error(f"[{session_id}] error: {e!r}")
         try:
             await websocket.send_text(json.dumps({"type": "error", "message": str(e)}))
         except Exception:
-            pass
+            logging.error(f"[{session_id}] Failed to send error message.")

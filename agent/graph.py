@@ -15,8 +15,6 @@ from agent.nodes import (
     aggregate_answers
 )
 from tools.tools import retrieve_parent_chunks, search_child_chunks
-from langchain_core.messages import HumanMessage
-import asyncio
 
 def build_graph(checkpointer):
     """
@@ -62,22 +60,3 @@ def build_graph(checkpointer):
         checkpointer=checkpointer,
         interrupt_before=["request_clarification"],
     )
-
-# if __name__ == "__main__":
-    # png_bytes = agent_graph.get_graph(xray=True).draw_mermaid_png()
-    # with open("agent_graph.png", "wb") as f:
-    #     f.write(png_bytes)
-    # print("Graph saved to agent_graph.png.")
-
-    # Example usage
-    # query = "hi"
-    # initial_state = State(
-    #     originalQuery=query,
-    #     messages=[HumanMessage(content=query)]
-    # )
-    # final_state = asyncio.run(run_agent(initial_state))
-    # print("Graph execution completed.")
-    # final_answer = final_state["messages"][-1].content
-    
-    # print("\n" + "="*50 + "\nFINAL ANSWER:\n" + "="*50)
-    # print(final_answer)

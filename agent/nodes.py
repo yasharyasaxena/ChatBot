@@ -13,6 +13,10 @@ from tools.tools import search_child_chunks, retrieve_parent_chunks
 from llm.config import llm, utility_llm
 from agent.states import State, AgentState, QueryAnalysis
 import tiktoken
+import logging
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 try:
     from langsmith import traceable
@@ -118,6 +122,7 @@ async def summarize_history(state: State):
     ]
     
     if not relevant_msgs:
+        logger.info("No relevant messages to summarize.")
         return {"conversation_summary": ""}
     
     # For fewer than 4 messages, include raw history directly (token-checked)
@@ -131,6 +136,7 @@ async def summarize_history(state: State):
         token_count = await estimate_context_tokens([HumanMessage(content=conversation)])
         
         if token_count <= TOKEN_LIMIT_FOR_RAW:
+            logger.info(f"Including raw conversation history with {token_count} tokens.")
             return {"conversation_summary": conversation, "agent_answers": [{"__reset__": True}]}
     
     # For >= 4 messages OR if raw history exceeds token limit: create summary
@@ -143,6 +149,7 @@ async def summarize_history(state: State):
         SystemMessage(content=get_conversation_summary_prompt()), 
         HumanMessage(content=conversation)
     ])
+    logger.info(f"Generated conversation summary with approx {len(summary_response.content.split())} words.")
     return {"conversation_summary": summary_response.content, "agent_answers": [{"__reset__": True}]}
 
 @traceable(run_type="chain", name="node.rewrite_query", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
@@ -175,6 +182,8 @@ async def rewrite_query(state: State):
         return {"questionIsClear": True, "messages": delete_all, "originalQuery": last_message.content, "rewrittenQuestions": questions}
 
     clarification = response.clarification_needed if response.clarification_needed and len(response.clarification_needed.strip()) > 10 else "I need more information to understand your question."
+    
+    logger.info(f"Requesting clarification: {clarification}")
     return {"questionIsClear": False, "messages": [AIMessage(content=clarification)]}
 
 @traceable(run_type="chain", name="node.request_clarification", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
@@ -215,10 +224,12 @@ async def orchestrator(state: AgentState):
     if not state.get("messages"):
         human_msg = HumanMessage(content=state["question"])
         response = await llm_with_tools.ainvoke([sys_msg] + summary_injection + [human_msg])
+        logger.info(f"Initial agent response: {response.content if hasattr(response, 'content') else str(response)}")
         return {"messages": [human_msg, response], "tool_call_count": len(response.tool_calls or []), "iteration_count": 1}
 
     response = await llm_with_tools.ainvoke([sys_msg] + summary_injection + state["messages"])
     tool_calls = response.tool_calls if hasattr(response, "tool_calls") else []
+    logger.info(f"Subsequent agent response: {response.content if hasattr(response, 'content') else str(response)}")
     return {"messages": [response], "tool_call_count": len(tool_calls) if tool_calls else 0, "iteration_count": 1}
 
 @traceable(run_type="chain", name="route.after_orchestrator", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
@@ -267,6 +278,7 @@ async def fallback_response(state: AgentState):
         f"INSTRUCTION:\nProvide the best possible answer using only the data above."
     )
     response = await llm.ainvoke([SystemMessage(content=get_fallback_response_prompt()), HumanMessage(content=prompt_content)])
+    logger.info(f"Generated fallback response: {response.content if hasattr(response, 'content') else str(response)}")
     return {"messages": [response]}
 
 @traceable(run_type="chain", name="route.should_compress_context", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
@@ -300,6 +312,7 @@ async def should_compress_context(state: AgentState) -> Command[Literal["compres
     max_allowed = BASE_TOKEN_THRESHOLD + int(current_token_summary * TOKEN_GROWTH_FACTOR)
 
     goto = "compress_context" if current_tokens > max_allowed else "orchestrator"
+    logger.info(f"Context token count: {current_tokens}, Max allowed: {max_allowed}, Goto: {goto}")
     return Command(update={"retrieval_keys": updated_ids}, goto=goto)
 
 @traceable(run_type="chain", name="node.compress_context", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
@@ -309,6 +322,7 @@ async def compress_context(state: AgentState):
     existing_summary = state.get("context_summary", "").strip()
 
     if not messages:
+        logger.info("No messages to compress.")
         return {}
 
     conversation_text = f"USER QUESTION:\n{state.get('question')}\n\nConversation to compress:\n\n"
@@ -341,6 +355,7 @@ async def compress_context(state: AgentState):
             block += "Search queries already run:\n" + "\n".join(f"- {q}" for q in search_queries) + "\n"
         new_summary += block
 
+    logger.info(f"Generated context summary: {new_summary}")
     return {"context_summary": new_summary, "messages": [RemoveMessage(id=m.id) for m in messages[1:]]}
 
 @traceable(run_type="chain", name="node.collect_answer", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
@@ -349,6 +364,7 @@ async def collect_answer(state: AgentState):
     last_message = state["messages"][-1]
     is_valid = isinstance(last_message, AIMessage) and last_message.content and not last_message.tool_calls
     answer = last_message.content if is_valid else "Unable to generate an answer."
+    logger.info(f"Collected final answer: {answer}")
     return {
         "final_answer": answer,
         "agent_answers": [{"index": state["question_index"], "question": state["question"], "answer": answer}]
@@ -368,4 +384,5 @@ async def aggregate_answers(state: State):
 
     user_message = HumanMessage(content=f"""Original user question: {state["originalQuery"]}\nRetrieved answers:{formatted_answers}""")
     synthesis_response = await llm.ainvoke([SystemMessage(content=get_aggregation_prompt()), user_message])
+    logger.info(f"Generated aggregated response: {synthesis_response.content}")
     return {"messages": [AIMessage(content=synthesis_response.content)]}
