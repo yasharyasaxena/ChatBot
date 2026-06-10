@@ -1,24 +1,23 @@
 import os
 import glob
-import json
 from pathlib import Path
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 from langchain_qdrant import QdrantVectorStore
 from langchain_qdrant.qdrant import RetrievalMode
 from qdrant.config import client, ensure_collection
 from llm.config import dense_embeddings, sparse_embeddings
+from pymongo import MongoClient
+
+mongo_client = MongoClient(os.getenv("MONGODB_URI"))
+db = mongo_client[os.getenv("MONGODB_DB", "chatbot_checkpoints")]
+parent_collection = db["parent_chunks"]
 
 MARKDOWN_DIR = "markdown_files"
-PARENT_STORE_PATH = "parent_chunks"
 CHILD_COLLECTION = "pdf_child_chunks"
 
 embedding_dimension = len(dense_embeddings.embed_query("test"))
 
 if not client.collection_exists(CHILD_COLLECTION):
-#     print(f"Removing existing Qdrant collection: {CHILD_COLLECTION}")
-#     client.delete_collection(CHILD_COLLECTION)
-#     ensure_collection(CHILD_COLLECTION, embedding_dimension)
-# else:
     ensure_collection(CHILD_COLLECTION, embedding_dimension)
 
 child_vector_store = QdrantVectorStore(
@@ -80,15 +79,20 @@ def index_documents():
         print(f"Error indexing child chunks: {e}")
         return
 
-    print(f"Saving {len(all_parent_pairs)} parent chunks to JSON...")
-    for item in os.listdir(PARENT_STORE_PATH):
-        os.remove(os.path.join(PARENT_STORE_PATH, item))
+    print(f"Saving {len(all_parent_pairs)} parent chunks to MongoDB...")
+    if all_parent_pairs:
+        sources = {doc.metadata["source"] for _, doc in all_parent_pairs}
+        parent_collection.delete_many({"metadata.source": {"$in": list(sources)}})
 
-    for parent_id, doc in all_parent_pairs:
-        doc_dict = {"page_content": doc.page_content, "metadata": doc.metadata}
-        filepath = os.path.join(PARENT_STORE_PATH, f"{parent_id}.json")
-        with open(filepath, "w", encoding="utf-8") as f:
-            json.dump(doc_dict, f, ensure_ascii=False, indent=2)
+        parent_collection.insert_many([
+            {
+                "_id": parent_id,
+                "page_content": doc.page_content,
+                "metadata": doc.metadata
+            }
+            for parent_id, doc in all_parent_pairs
+        ])
+        print(f"Saved {len(all_parent_pairs)} parent chunks to MongoDB")
 
 def merge_small_parents(chunks, min_size):
     if not chunks:
@@ -172,6 +176,5 @@ if __name__ == "__main__":
         client.delete_collection(CHILD_COLLECTION)
         ensure_collection(CHILD_COLLECTION, embedding_dimension)
         
-    os.makedirs(PARENT_STORE_PATH, exist_ok=True)
     os.makedirs(MARKDOWN_DIR, exist_ok=True)
     index_documents()

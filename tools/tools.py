@@ -1,10 +1,12 @@
-import json
 import os
 from langchain_core.tools import tool
-from pdf.chunking import child_vector_store, PARENT_STORE_PATH
+from pdf.chunking import child_vector_store
 from llm.config import llm
 from langchain_core.messages import HumanMessage, ToolMessage
-import aiofiles
+from pymongo import MongoClient
+
+mongo_client = MongoClient(os.getenv("MONGODB_URI"))
+parent_collection = mongo_client[os.getenv("MONGODB_DB", "chatbot_checkpoints")]["parent_chunks"]
 
 @tool
 async def search_child_chunks(query: str, limit: int = 3) -> str:
@@ -41,22 +43,15 @@ async def retrieve_parent_chunks(parent_id: str) -> str:
     Args:
         parent_id: Parent chunk ID to retrieve
     """
-    file_name = parent_id if parent_id.lower().endswith(".json") else f"{parent_id}.json"
-    path = os.path.join(PARENT_STORE_PATH, file_name)
+    data = parent_collection.find_one({"_id": parent_id})
 
-    if not os.path.exists(path):
-        print(f"[DEBUG] Parent file not found at {path}")
+    if not data:
+        print(f"[DEBUG] Parent chunk not found: {parent_id}")
         return "NO_PARENT_DOCUMENT"
 
-    async with aiofiles.open(path, "r", encoding="utf-8") as f:
-        file_content = await f.read()
-        data = json.loads(file_content)
+    print(f"[DEBUG] Loaded parent chunk {parent_id} (source={data.get('metadata', {}).get('source')})")
 
-    print(f"[DEBUG] Loaded parent document {file_name} (source={data.get('metadata', {}).get('source')})")
-
-    raw_content = data.get('page_content', '').strip()
-    
-    # Hard limit to ~3000 chars (approx 750 tokens) just in case a parent chunk is too large
+    raw_content = data.get("page_content", "").strip()
     truncated_content = raw_content[:3000] + ("...\n[CONTENT TRUNCATED]" if len(raw_content) > 3000 else "")
 
     return (

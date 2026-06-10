@@ -6,8 +6,10 @@ import logging
 from collections import defaultdict
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+import modal
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from langchain_core.messages import HumanMessage
 from pymongo import MongoClient
 from langgraph.checkpoint.mongodb import MongoDBSaver
@@ -16,15 +18,32 @@ from agent.graph import build_graph
 from dotenv import load_dotenv
 load_dotenv()
 
-message_counts = defaultdict(list)
-def is_rate_limited(session_id: str, limit=10, window=60) -> bool:
+#MODAL Image
+image = (
+    modal.Image.debian_slim()
+    .pip_install_from_requirements("requirements.txt")
+    .run_function(lambda: __import__("docling.document_converter", fromlist=["DocumentConverter"]).DocumentConverter())
+)
+
+app_modal = modal.App("rag-chatbot", image=image)
+
+
+message_counts: dict[str, list] = defaultdict(list)
+ingest_counts:  dict[str, list] = defaultdict(list)
+session_counts: dict[str, list] = defaultdict(list)
+
+def _check_limit(store: dict, key: str, limit: int, window: int) -> bool:
+    """Returns True if the key is over the limit (should be blocked)."""
     now = time.time()
-    timestamps = message_counts[session_id]
-    message_counts[session_id] = [t for t in timestamps if now - t < window]
-    if len(message_counts[session_id]) >= limit:
+    store[key] = [t for t in store[key] if now - t < window]
+    if len(store[key]) >= limit:
         return True
-    message_counts[session_id].append(now)
+    store[key].append(now)
     return False
+
+def is_message_rate_limited(session_id: str)  -> bool: return _check_limit(message_counts, session_id, limit=10, window=60)
+def is_ingest_rate_limited(ip: str)            -> bool: return _check_limit(ingest_counts,  ip,         limit=5,  window=3600)
+def is_session_rate_limited(ip: str)           -> bool: return _check_limit(session_counts,  ip,         limit=30, window=3600)
 
 active_connections: dict[str, set[str]] = defaultdict(set)
 MAX_CONNECTIONS_PER_IP = 5
@@ -43,40 +62,31 @@ MONGODB_DB  = os.environ.get("MONGODB_DB", "chatbot_checkpoints")
 
 agent_graph = None
 STATUS_MESSAGES = {
-    "summarize_history": "Analyzing conversation history...",
-    "rewrite_query": "Understanding your question...",
-    "orchestrator": "Evaluating data requirements...",
-    "search_child_chunks": "Searching knowledge base...",
+    "summarize_history":    "Analyzing conversation history...",
+    "rewrite_query":        "Understanding your question...",
+    "orchestrator":         "Evaluating data requirements...",
+    "search_child_chunks":  "Searching knowledge base...",
     "retrieve_parent_chunks": "Reading document context...",
-    "compress_context": "Synthesizing retrieved information...",
-    "fallback_response": "Drafting alternative response...",
-    "collect_answer": "Drafting answer...",
-    "aggregate_answers": "Finalizing response..."
+    "compress_context":     "Synthesizing retrieved information...",
+    "fallback_response":    "Drafting alternative response...",
+    "collect_answer":       "Drafting answer...",
+    "aggregate_answers":    "Finalizing response...",
 }
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global agent_graph
-
     mongo_client = MongoClient(MONGODB_URI)
-
-    checkpointer = MongoDBSaver(
-        client=mongo_client,
-        db_name=MONGODB_DB,
-    )
-
+    checkpointer = MongoDBSaver(client=mongo_client, db_name=MONGODB_DB)
     agent_graph = build_graph(checkpointer)
     logging.info(f"Agent graph compiled with MongoDB checkpointer (db={MONGODB_DB}).")
-
     yield
-
     mongo_client.close()
     logging.info("MongoDB connection closed.")
 
+web_app = FastAPI(title="RAG Chatbot", lifespan=lifespan)
 
-app = FastAPI(title="RAG Chatbot", lifespan=lifespan)
-
-app.add_middleware(
+web_app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_methods=["*"],
@@ -84,34 +94,89 @@ app.add_middleware(
     allow_credentials=True,
 )
 
-@app.get("/health")
+@web_app.get("/health")
 def health():
     return {"status": "ok"}
 
-
-@app.get("/session/new")
-def new_session():
+@web_app.get("/session/new")
+def new_session(request: Request):
+    client_ip = request.client.host
+    if is_session_rate_limited(client_ip):
+        return JSONResponse(status_code=429, content={"error": "Too many session requests. Try again later."})
     return {"session_id": str(uuid.uuid4())}
 
+@web_app.post("/ingest")
+async def ingest(request: Request, file: UploadFile = File(...)):
+    client_ip = request.client.host
 
-@app.websocket("/ws/{session_id}")
+    if is_ingest_rate_limited(client_ip):
+        return JSONResponse(status_code=429, content={"error": "Ingestion rate limit exceeded. Max 5 uploads per hour."})
+
+    if not file.filename.lower().endswith(".pdf"):
+        return JSONResponse(status_code=400, content={"error": "Only PDF files are supported."})
+
+    pdf_bytes = await file.read()
+
+    #run in background
+    ingest_document.spawn(pdf_bytes, file.filename)
+
+    logging.info(f"[ingest] Queued {file.filename} for processing from {client_ip}")
+    return {"status": "processing", "filename": file.filename}
+
+
+@web_app.delete("/document/{doc_stem}")
+async def delete_document(doc_stem: str, request: Request):
+    """Remove a document's chunks from Qdrant and MongoDB by its stem (filename without .pdf)."""
+    from pdf.chunking import child_vector_store, parent_collection
+    from qdrant_client.http import models as qmodels
+
+    source_name = f"{doc_stem}.pdf"
+    try:
+        child_vector_store.client.delete(
+            collection_name=child_vector_store.collection_name,
+            points_selector=qmodels.FilterSelector(
+                filter=qmodels.Filter(
+                    must=[qmodels.FieldCondition(
+                        key="metadata.source",
+                        match=qmodels.MatchValue(value=source_name)
+                    )]
+                )
+            )
+        )
+        result = parent_collection.delete_many({"metadata.source": source_name})
+        logging.info(f"[delete] Removed {result.deleted_count} parent chunks for {source_name}")
+        return {"status": "deleted", "document": source_name, "parent_chunks_removed": result.deleted_count}
+    except Exception as e:
+        logging.error(f"[delete] Failed to delete {source_name}: {e!r}")
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+
+@web_app.get("/documents")
+def list_documents():
+    """List all indexed documents by inspecting unique sources in MongoDB parent chunks."""
+    from pdf.chunking import parent_collection
+    try:
+        sources = parent_collection.distinct("metadata.source")
+        return {"documents": sorted(sources)}
+    except Exception as e:
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+@web_app.websocket("/ws/{session_id}")
 async def chat(websocket: WebSocket, session_id: str):
     client_ip = websocket.client.host
-    
+
     if len(active_connections[client_ip]) >= MAX_CONNECTIONS_PER_IP:
         await websocket.close(code=1008, reason="Too many connections")
         return
-    
+
     active_connections[client_ip].add(session_id)
     await websocket.accept()
+
     config = {
         "configurable": {"thread_id": session_id},
         "run_name": "chatbot.websocket_session",
         "tags": ["chatbot", "websocket"],
-        "metadata": {
-            "session_id": session_id,
-            "transport": "websocket",
-        },
+        "metadata": {"session_id": session_id, "transport": "websocket"},
     }
     awaiting_clarification = False
 
@@ -127,7 +192,7 @@ async def chat(websocket: WebSocket, session_id: str):
             if not user_text:
                 continue
 
-            if is_rate_limited(session_id):
+            if is_message_rate_limited(session_id):
                 logging.warning(f"[{session_id}] Rate limit exceeded.")
                 await websocket.send_text(json.dumps({"type": "error", "message": "Rate limit exceeded. Please wait before sending more messages."}))
                 continue
@@ -152,9 +217,7 @@ async def chat(websocket: WebSocket, session_id: str):
 
             final_answer = ""
 
-            async for event in agent_graph.astream_events(
-                invoke_input, config=config, version="v2"
-            ):
+            async for event in agent_graph.astream_events(invoke_input, config=config, version="v2"):
                 kind = event["event"]
                 name = event.get("name", "")
 
@@ -164,7 +227,7 @@ async def chat(websocket: WebSocket, session_id: str):
                         await websocket.send_text(
                             json.dumps({"type": "token", "content": chunk, "node": event["metadata"]["langgraph_node"]})
                         )
-                
+
                 elif kind in ["on_chain_start", "on_tool_start"]:
                     if name in STATUS_MESSAGES:
                         await websocket.send_text(
@@ -180,9 +243,7 @@ async def chat(websocket: WebSocket, session_id: str):
 
             if current_state.next and "request_clarification" in current_state.next:
                 awaiting_clarification = True
-                
                 clarification_msg = current_state.values["messages"][-1].content
-                
                 logging.info(f"[{session_id}] Requesting clarification: {clarification_msg}")
                 await websocket.send_text(json.dumps({
                     "type": "clarification_needed",
@@ -194,9 +255,7 @@ async def chat(websocket: WebSocket, session_id: str):
                 if hasattr(last_msg, "additional_kwargs") and last_msg.additional_kwargs.get("is_in_domain") is False:
                     final_answer = last_msg.content
                     await websocket.send_text(json.dumps({"type": "token", "content": final_answer}))
-                await websocket.send_text(
-                    json.dumps({"type": "end", "final": final_answer})
-                )
+                await websocket.send_text(json.dumps({"type": "end", "final": final_answer}))
 
     except WebSocketDisconnect:
         logging.info(f"[{session_id}] disconnected.")
@@ -210,3 +269,37 @@ async def chat(websocket: WebSocket, session_id: str):
         active_connections[client_ip].discard(session_id)
         if not active_connections[client_ip]:
             del active_connections[client_ip]
+
+@app_modal.function(
+    image=image,
+    timeout=600,
+    memory=4096,
+)
+def ingest_document(pdf_bytes: bytes, filename: str):
+    """Heavy ingestion work: PDF → Markdown → chunk → Qdrant + MongoDB."""
+    import tempfile, os
+    from pdf.extract import pdf_to_markdown
+    from pdf.chunking import index_documents, MARKDOWN_DIR
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        # Write PDF to temp dir
+        pdf_path = os.path.join(tmpdir, filename)
+        with open(pdf_path, "wb") as f:
+            f.write(pdf_bytes)
+
+        # Convert to markdown (output goes to MARKDOWN_DIR)
+        os.makedirs(MARKDOWN_DIR, exist_ok=True)
+        pdf_to_markdown(tmpdir, MARKDOWN_DIR)
+
+    # Chunk and index into Qdrant + MongoDB
+    index_documents()
+    logging.info(f"[ingest_document] Finished processing {filename}")
+
+@app_modal.function(
+    image=image,
+    min_containers=1,
+)
+@modal.concurrent(max_inputs=50)
+@modal.asgi_app()
+def fastapi_app():
+    return web_app
