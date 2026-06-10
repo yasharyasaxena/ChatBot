@@ -1,7 +1,17 @@
-import { ArrowRight, PanelLeft, Sparkles } from "lucide-react";
-
+"use client";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+  DialogContent,
+  DialogHeader,
+} from "@/components/ui/dialog";
+import { onClickGetStarted } from "@/lib/utils";
+import Header from "@/components/header";
 
 export default function Home() {
   return (
@@ -10,39 +20,7 @@ export default function Home() {
       <div className="absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent via-border to-transparent" />
 
       <div className="relative mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 py-6 sm:px-6 lg:px-8">
-        <header className="flex items-center justify-between rounded-full border border-border/60 bg-card/70 px-4 py-3 backdrop-blur md:px-5">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm shadow-primary/20">
-              <PanelLeft className="size-5" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold tracking-tight">DocChat</p>
-              <p className="text-xs text-muted-foreground">
-                Knowledge, instantly unlocked
-              </p>
-            </div>
-          </div>
-
-          <div className="hidden items-center gap-2 md:flex">
-            <Badge
-              variant="secondary"
-              className="rounded-full px-3 py-1 text-xs font-medium"
-            >
-              RAG workspace
-            </Badge>
-            <Badge
-              variant="outline"
-              className="rounded-full px-3 py-1 text-xs font-medium"
-            >
-              Source-aware
-            </Badge>
-          </div>
-
-          <Button variant="outline" size="sm" className="rounded-full">
-            Get Started
-          </Button>
-        </header>
-
+        <Header />
         <section className="flex flex-1 items-center py-8 lg:py-10">
           <div className="space-y-8">
             <div className="space-y-4">
@@ -62,14 +40,40 @@ export default function Home() {
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Button className="h-11 rounded-full px-6">
+              <Button
+                className="h-11 rounded-full px-6"
+                onClick={onClickGetStarted}
+              >
                 Start Chatting
                 <ArrowRight className="size-4" />
               </Button>
-              <Button variant="secondary" className="h-11 rounded-full px-6">
-                <Sparkles className="size-4" />
-                Get Started
-              </Button>
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button
+                    variant="secondary"
+                    className="h-11 rounded-full px-6"
+                  >
+                    <Sparkles className="size-4" />
+                    Demo Video
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-2xl">
+                  <DialogHeader>
+                    <DialogTitle>Demo Video</DialogTitle>
+                    <DialogDescription>
+                      Watch our demo video to see DocChat in action.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="aspect-video w-full">
+                    <iframe
+                      src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+                      className="h-full w-full"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+                </DialogContent>
+              </Dialog>
             </div>
           </div>
         </section>

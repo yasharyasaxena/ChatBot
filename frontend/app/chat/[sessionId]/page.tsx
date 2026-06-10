@@ -15,6 +15,7 @@ import MarkdownRenderer from "@/components/markdown";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import ChatHeader from "@/components/chatHeader";
 
 type ChatMessage = {
   id: string;
@@ -69,12 +70,6 @@ const StatusMessages = {
   [Status.AggregateAnswers]: "Finalizing response...",
 } as const;
 
-// const colorMap = {
-//   [MessageType.Status]: "text-muted-foreground",
-//   [MessageType.Token]: "text-foreground",
-//   [MessageType.End]: "text-primary",
-// } as const;
-
 const statusColorMap = {
   [Status.SummarizeHistory]: "text-blue-500",
   [Status.RewriteQuery]: "text-green-500",
@@ -109,6 +104,14 @@ export default function ChatSessionPage() {
   const socketRef = useRef<WebSocket | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const checkHistory = () => {
+      const history = JSON.parse(localStorage.getItem("chatHistory") || "{}");
+      setMessages(history[sessionId as string] || []);
+    };
+    checkHistory();
+  }, [sessionId]);
 
   const hasMessages = messages.length > 0;
 
@@ -225,6 +228,15 @@ export default function ChatSessionPage() {
     };
   }, [sessionId]);
 
+  useEffect(() => {
+    function saveHistory(messages: ChatMessage[]) {
+      const history = JSON.parse(localStorage.getItem("chatHistory") || "{}");
+      history[sessionId as string] = messages;
+      localStorage.setItem("chatHistory", JSON.stringify(history));
+    }
+    saveHistory(messages);
+  }, [sessionId, messages]);
+
   const submitMessage = () => {
     const trimmed = draft.trim();
 
@@ -283,6 +295,7 @@ export default function ChatSessionPage() {
         className="relative h-screen overflow-y-auto px-4 pb-44 pt-6 sm:px-6 lg:px-8"
       >
         <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col">
+          <ChatHeader />
           <div
             className={cn(
               "flex-1",
@@ -291,11 +304,6 @@ export default function ChatSessionPage() {
           >
             {hasMessages ? (
               <div className="w-full space-y-4 pt-4 sm:pt-6">
-                <div className="mx-auto flex w-full max-w-3xl items-center justify-between border-b border-border/60 pb-4 text-sm text-muted-foreground">
-                  <span>DocChat room</span>
-                  <span>{sessionId}</span>
-                </div>
-
                 <div className="mx-auto w-full max-w-3xl space-y-4">
                   {messages.map((message) => {
                     const isHuman = message.role === "human";
