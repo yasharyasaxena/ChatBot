@@ -31,7 +31,7 @@ image = (
     )
 )
 
-app_modal = modal.App("rag-chatbot", image=image)
+app = modal.App("rag-chatbot", image=image)
 
 
 message_counts: dict[str, list] = defaultdict(list)
@@ -279,7 +279,7 @@ async def chat(websocket: WebSocket, session_id: str):
             del active_connections[client_ip]
 
 
-@app_modal.function(
+@app.function(
     image=image,
     timeout=600,
     memory=4096,
@@ -305,7 +305,7 @@ def ingest_document(pdf_bytes: bytes, filename: str):
     index_documents()
     logging.info(f"[ingest_document] Finished processing {filename}")
 
-@app_modal.function(
+@app.function(
     image=image,
     min_containers=1,
     secrets=[modal.Secret.from_name("rag-chatbot-secrets")],
