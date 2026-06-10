@@ -25,13 +25,10 @@ def require_admin(key: str = Security(api_key_header)):
     if not key or key != API_KEY:
         raise HTTPException(status_code=403, detail="Forbidden")
 
-#MODAL Image
-def _preload_docling():
-    from docling.document_converter import DocumentConverter
-    DocumentConverter()
 
 image = (
     modal.Image.debian_slim(python_version="3.11")
+    .apt_install("libgl1", "libglib2.0-0")
     .pip_install_from_pyproject("pyproject.toml")
     .run_commands(
         "python -c \"from docling.document_converter import DocumentConverter; DocumentConverter()\""
@@ -133,7 +130,7 @@ async def ingest(request: Request, files: list[UploadFile] = File(...)):
             continue
 
         pdf_bytes = await file.read()
-        ingest_document.spawn(pdf_bytes, file.filename)
+        await ingest_document.spawn.aio(pdf_bytes, file.filename)
         logging.info(f"[ingest] Queued {file.filename} for processing from {client_ip}")
         results.append({"filename": file.filename, "status": "processing"})
 
@@ -287,31 +284,23 @@ async def chat(websocket: WebSocket, session_id: str):
             del active_connections[client_ip]
 
 
-@app.function(
-    image=image,
-    timeout=600,
-    memory=4096,
-    secrets=[modal.Secret.from_name("rag-chatbot-secrets")],
-)
+@app.function(image=image, timeout=600, memory=4096, secrets=[modal.Secret.from_name("rag-chatbot-secrets")])
 def ingest_document(pdf_bytes: bytes, filename: str):
-    """Heavy ingestion work: PDF → Markdown → chunk → Qdrant + MongoDB."""
     import tempfile, os
     from pdf.extract import pdf_to_markdown
-    from pdf.chunking import index_documents, MARKDOWN_DIR
+    from pdf.chunking import index_documents
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        # Write PDF to temp dir
         pdf_path = os.path.join(tmpdir, filename)
         with open(pdf_path, "wb") as f:
             f.write(pdf_bytes)
 
-        # Convert to markdown (output goes to MARKDOWN_DIR)
-        os.makedirs(MARKDOWN_DIR, exist_ok=True)
-        pdf_to_markdown(tmpdir, MARKDOWN_DIR)
-
-    # Chunk and index into Qdrant + MongoDB
-    index_documents()
-    logging.info(f"[ingest_document] Finished processing {filename}")
+        md_dir = os.path.join(tmpdir, "markdown_files")
+        os.makedirs(md_dir, exist_ok=True)
+        pdf_to_markdown(tmpdir, md_dir)
+        index_documents(md_dir)
+        logging.info(f"[ingest_document] Finished processing {filename}")
+        
 
 @app.function(
     image=image,

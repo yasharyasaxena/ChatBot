@@ -29,7 +29,7 @@ child_vector_store = QdrantVectorStore(
     sparse_vector_name="sparse"
 )
 
-def index_documents():
+def index_documents(markdown_dir: str = MARKDOWN_DIR):
     headers_to_split_on = [("#", "H1"), ("##", "H2"), ("###", "H3")]
     parent_splitter = MarkdownHeaderTextSplitter(headers_to_split_on=headers_to_split_on, strip_headers=False)
     child_splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=100)
@@ -38,7 +38,7 @@ def index_documents():
     max_parent_size = 2000
 
     all_parent_pairs, all_child_chunks = [], []
-    md_files = sorted(glob.glob(os.path.join(MARKDOWN_DIR, "*.md")))
+    md_files = sorted(glob.glob(os.path.join(markdown_dir, "*.md")))
 
     if not md_files:
         print(f"No .md files found in {MARKDOWN_DIR}/")
