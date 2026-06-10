@@ -65,7 +65,7 @@ export default function ChatSessionPage() {
     isReconnectingRef.current = isReconnecting;
   }, [isReconnecting]);
 
-  const handleConnectionFailure = (errorMessage = "Connection lost") => {
+  const handleConnectionFailure = () => {
     if (!isSendingRef.current) return;
 
     setIsSending(false);
@@ -88,7 +88,7 @@ export default function ChatSessionPage() {
 
     setFailedMessageId(lastHuman?.id ?? null);
 
-    toast.error(`${errorMessage}. Please reconnect.`);
+    toast.error("Error occurred. Please try again.");
   };
 
   useEffect(() => {
@@ -213,7 +213,7 @@ export default function ChatSessionPage() {
           break;
 
         case "error":
-          handleConnectionFailure(data.message);
+          handleConnectionFailure();
           break;
       }
     };
