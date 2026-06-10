@@ -15,8 +15,6 @@ from pymongo import MongoClient
 from langgraph.checkpoint.mongodb import MongoDBSaver
 
 from agent.graph import build_graph
-from dotenv import load_dotenv
-load_dotenv()
 
 #MODAL Image
 image = (
@@ -272,10 +270,12 @@ async def chat(websocket: WebSocket, session_id: str):
         if not active_connections[client_ip]:
             del active_connections[client_ip]
 
+
 @app_modal.function(
     image=image,
     timeout=600,
     memory=4096,
+    secrets=[modal.Secret.from_name("rag-chatbot-secrets")],
 )
 def ingest_document(pdf_bytes: bytes, filename: str):
     """Heavy ingestion work: PDF → Markdown → chunk → Qdrant + MongoDB."""
@@ -300,6 +300,7 @@ def ingest_document(pdf_bytes: bytes, filename: str):
 @app_modal.function(
     image=image,
     min_containers=1,
+    secrets=[modal.Secret.from_name("rag-chatbot-secrets")],
 )
 @modal.concurrent(max_inputs=50)
 @modal.asgi_app()
