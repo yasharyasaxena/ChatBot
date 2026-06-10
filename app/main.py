@@ -7,7 +7,7 @@ from collections import defaultdict
 from contextlib import asynccontextmanager
 
 import modal
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Request
+from fastapi import Depends, FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from langchain_core.messages import HumanMessage
@@ -15,6 +15,15 @@ from pymongo import MongoClient
 from langgraph.checkpoint.mongodb import MongoDBSaver
 
 from agent.graph import build_graph
+from fastapi import Security, HTTPException
+from fastapi.security import APIKeyHeader
+
+API_KEY = os.environ.get("ADMIN_API_KEY")
+api_key_header = APIKeyHeader(name="X-Admin-Key", auto_error=False)
+
+def require_admin(key: str = Security(api_key_header)):
+    if not key or key != API_KEY:
+        raise HTTPException(status_code=403, detail="Forbidden")
 
 #MODAL Image
 def _preload_docling():
@@ -132,7 +141,7 @@ async def ingest(request: Request, files: list[UploadFile] = File(...)):
 
 
 @web_app.delete("/document/{doc_stem}")
-async def delete_document(doc_stem: str, request: Request):
+async def delete_document(doc_stem: str, request: Request, _=Depends(require_admin)):
     """Remove a document's chunks from Qdrant and MongoDB by its stem (filename without .pdf)."""
     from pdf.chunking import child_vector_store, parent_collection
     from qdrant_client.http import models as qmodels
@@ -159,7 +168,7 @@ async def delete_document(doc_stem: str, request: Request):
 
 
 @web_app.get("/documents")
-def list_documents():
+def list_documents(_=Depends(require_admin)):
     """List all indexed documents by inspecting unique sources in MongoDB parent chunks."""
     from pdf.chunking import parent_collection
     try:
