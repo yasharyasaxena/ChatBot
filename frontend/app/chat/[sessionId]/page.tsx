@@ -1,8 +1,9 @@
 "use client";
 
 import {
-  FormEvent,
+  SubmitEvent,
   KeyboardEvent,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -17,83 +18,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import ChatHeader from "@/components/chatHeader";
 import { toast } from "sonner";
-
-type ChatMessage = {
-  id: string;
-  role: "ai" | "human";
-  content: string;
-};
-
-type WSMessage =
-  | {
-      type: "status";
-      node: Status;
-    }
-  | {
-      type: "clarification_needed";
-      message: string;
-    }
-  | {
-      type: "token";
-      node: string;
-      content: string;
-    }
-  | {
-      type: "end";
-      final: string;
-    }
-  | {
-      type: "error";
-      message: string;
-    };
-
-enum Status {
-  SummarizeHistory = "summarize_history",
-  RewriteQuery = "rewrite_query",
-  Orchestrator = "orchestrator",
-  SearchChildChunks = "search_child_chunks",
-  RetrieveParentChunks = "retrieve_parent_chunks",
-  CompressContext = "compress_context",
-  FallbackResponse = "fallback_response",
-  CollectAnswer = "collect_answer",
-  AggregateAnswers = "aggregate_answers",
-}
-
-const StatusMessages = {
-  [Status.SummarizeHistory]: "Analyzing conversation history...",
-  [Status.RewriteQuery]: "Understanding your question...",
-  [Status.Orchestrator]: "Evaluating data requirements...",
-  [Status.SearchChildChunks]: "Searching knowledge base...",
-  [Status.RetrieveParentChunks]: "Reading document context...",
-  [Status.CompressContext]: "Synthesizing retrieved information...",
-  [Status.FallbackResponse]: "Drafting alternative response...",
-  [Status.CollectAnswer]: "Drafting answer...",
-  [Status.AggregateAnswers]: "Finalizing response...",
-} as const;
-
-const statusColorMap = {
-  [Status.SummarizeHistory]: "text-blue-500",
-  [Status.RewriteQuery]: "text-green-500",
-  [Status.Orchestrator]: "text-yellow-500",
-  [Status.SearchChildChunks]: "text-purple-500",
-  [Status.RetrieveParentChunks]: "text-pink-500",
-  [Status.CompressContext]: "text-cyan-500",
-  [Status.FallbackResponse]: "text-orange-500",
-  [Status.CollectAnswer]: "text-teal-500",
-  [Status.AggregateAnswers]: "text-red-500",
-} as const;
+import {
+  ChatMessage,
+  WSMessage,
+  Status,
+  StatusMessages,
+  statusColorMap,
+} from "@/types/chat";
+import { createId } from "@/lib/utils";
 
 const starterCopy = [
-  "Ask about a brochure, compare properties, or request a summary.",
-  "Your conversation stays in this room with messages aligned by speaker.",
+  "Search less. Understand more.",
+  "Ask questions across documents, reports, PDFs, and knowledge sources in one conversation.",
 ];
-
-function createId() {
-  return (
-    globalThis.crypto?.randomUUID?.() ??
-    `${Date.now()}-${Math.random().toString(16).slice(2)}`
-  );
-}
 
 export default function ChatSessionPage() {
   const [draft, setDraft] = useState("");
@@ -102,7 +39,6 @@ export default function ChatSessionPage() {
   const [status, setStatus] = useState<Status | null>(null);
   const [failedMessageId, setFailedMessageId] = useState<string | null>(null);
   const [isReconnecting, setIsReconnecting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const { sessionId } = useParams();
   const socketRef = useRef<WebSocket | null>(null);
@@ -152,8 +88,6 @@ export default function ChatSessionPage() {
 
     setFailedMessageId(lastHuman?.id ?? null);
 
-    setError(errorMessage);
-
     toast.error(`${errorMessage}. Please reconnect.`);
   };
 
@@ -196,7 +130,7 @@ export default function ChatSessionPage() {
     }
   }, [hasMessages]);
 
-  const connectSocket = () => {
+  const connectSocket = useCallback(() => {
     const socket = new WebSocket(
       `${process.env.NEXT_PUBLIC_WS_URL}/ws/${sessionId}`,
     );
@@ -216,7 +150,6 @@ export default function ChatSessionPage() {
         }
 
         setFailedMessageId(null);
-        setError(null);
         setIsReconnecting(false);
 
         composerRef.current
@@ -280,7 +213,6 @@ export default function ChatSessionPage() {
           break;
 
         case "error":
-          setError(data.message);
           handleConnectionFailure(data.message);
           break;
       }
@@ -297,7 +229,7 @@ export default function ChatSessionPage() {
     };
 
     socketRef.current = socket;
-  };
+  }, [sessionId]);
 
   useEffect(() => {
     connectSocket();
@@ -305,7 +237,7 @@ export default function ChatSessionPage() {
     return () => {
       socketRef.current?.close();
     };
-  }, [sessionId]);
+  }, [connectSocket]);
 
   useEffect(() => {
     function saveHistory(messages: ChatMessage[]) {
@@ -362,7 +294,7 @@ export default function ChatSessionPage() {
     connectSocket();
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: SubmitEvent) => {
     event.preventDefault();
     submitMessage();
   };

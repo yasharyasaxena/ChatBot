@@ -19,3 +19,10 @@ export const onClickGetStarted = async () => {
     console.error("Failed to create session:", error);
   }
 };
+
+export function createId() {
+  return (
+    globalThis.crypto?.randomUUID?.() ??
+    `${Date.now()}-${Math.random().toString(16).slice(2)}`
+  );
+}
