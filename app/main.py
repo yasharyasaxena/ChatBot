@@ -24,11 +24,10 @@ def _preload_docling():
 image = (
     modal.Image.debian_slim(python_version="3.11")
     .pip_install_from_pyproject("pyproject.toml")
-    .add_local_python_source("agent", "llm", "pdf", "qdrant", "tools")
-    .run_function(
-        _preload_docling,
-        secrets=[modal.Secret.from_name("rag-chatbot-secrets")]
+    .run_commands(
+        "python -c \"from docling.document_converter import DocumentConverter; DocumentConverter()\""
     )
+    .add_local_python_source("agent", "llm", "pdf", "qdrant", "tools")
 )
 
 app = modal.App("rag-chatbot", image=image)
@@ -47,7 +46,7 @@ def _check_limit(store: dict, key: str, limit: int, window: int, cost: int = 1) 
     return False
 
 def is_message_rate_limited(session_id: str)    -> bool: return _check_limit(message_counts, session_id, limit=10, window=60)
-def is_session_rate_limited(ip: str)            -> bool: return _check_limit(session_counts,  ip,         limit=30, window=3600)
+def is_session_rate_limited(ip: str)            -> bool: return _check_limit(session_counts, ip, limit=30, window=3600)
 
 active_connections: dict[str, set[str]] = defaultdict(set)
 MAX_CONNECTIONS_PER_IP = 5
