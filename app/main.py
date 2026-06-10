@@ -1,6 +1,9 @@
 import uuid
 import json
 import os
+import time
+import logging
+from collections import defaultdict
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -11,8 +14,20 @@ from langgraph.checkpoint.mongodb import MongoDBSaver
 
 from agent.graph import build_graph
 from dotenv import load_dotenv
-import logging
 load_dotenv()
+
+message_counts = defaultdict(list)
+def is_rate_limited(session_id: str, limit=10, window=60) -> bool:
+    now = time.time()
+    timestamps = message_counts[session_id]
+    message_counts[session_id] = [t for t in timestamps if now - t < window]
+    if len(message_counts[session_id]) >= limit:
+        return True
+    message_counts[session_id].append(now)
+    return False
+
+active_connections: dict[str, set[str]] = defaultdict(set)
+MAX_CONNECTIONS_PER_IP = 5
 
 logging.getLogger("langchain_core").setLevel(logging.WARNING)
 logging.basicConfig(level=logging.INFO, format='[%(asctime)s] [%(levelname)s] : %(message)s')
@@ -81,6 +96,13 @@ def new_session():
 
 @app.websocket("/ws/{session_id}")
 async def chat(websocket: WebSocket, session_id: str):
+    client_ip = websocket.client.host
+    
+    if len(active_connections[client_ip]) >= MAX_CONNECTIONS_PER_IP:
+        await websocket.close(code=1008, reason="Too many connections")
+        return
+    
+    active_connections[client_ip].add(session_id)
     await websocket.accept()
     config = {
         "configurable": {"thread_id": session_id},
@@ -103,6 +125,11 @@ async def chat(websocket: WebSocket, session_id: str):
                 user_text = raw.strip()
 
             if not user_text:
+                continue
+
+            if is_rate_limited(session_id):
+                logging.warning(f"[{session_id}] Rate limit exceeded.")
+                await websocket.send_text(json.dumps({"type": "error", "message": "Rate limit exceeded. Please wait before sending more messages."}))
                 continue
 
             if awaiting_clarification:
@@ -179,3 +206,7 @@ async def chat(websocket: WebSocket, session_id: str):
             await websocket.send_text(json.dumps({"type": "error", "message": str(e)}))
         except Exception:
             logging.error(f"[{session_id}] Failed to send error message.")
+    finally:
+        active_connections[client_ip].discard(session_id)
+        if not active_connections[client_ip]:
+            del active_connections[client_ip]
