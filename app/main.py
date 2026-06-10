@@ -17,12 +17,16 @@ from langgraph.checkpoint.mongodb import MongoDBSaver
 from agent.graph import build_graph
 
 #MODAL Image
+def _preload_docling():
+    from docling.document_converter import DocumentConverter
+    DocumentConverter()
+
 image = (
     modal.Image.debian_slim(python_version="3.11")
     .pip_install_from_pyproject("pyproject.toml")
     .add_local_python_source("agent", "llm", "pdf", "qdrant", "tools")
     .run_function(
-        lambda: __import__("docling.document_converter", fromlist=["DocumentConverter"]).DocumentConverter(),
+        _preload_docling,
         secrets=[modal.Secret.from_name("rag-chatbot-secrets")]
     )
 )
