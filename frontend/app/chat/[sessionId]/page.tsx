@@ -9,13 +9,14 @@ import {
   useState,
 } from "react";
 import { useParams } from "next/navigation";
-import { SendHorizontal, Sparkles } from "lucide-react";
+import { RefreshCw, SendHorizontal, Sparkles } from "lucide-react";
 
 import MarkdownRenderer from "@/components/markdown";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import ChatHeader from "@/components/chatHeader";
+import { toast } from "sonner";
 
 type ChatMessage = {
   id: string;
@@ -99,11 +100,62 @@ export default function ChatSessionPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isSending, setIsSending] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
+  const [failedMessageId, setFailedMessageId] = useState<string | null>(null);
+  const [isReconnecting, setIsReconnecting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const { sessionId } = useParams();
   const socketRef = useRef<WebSocket | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<ChatMessage[]>([]);
+  const failedMessageIdRef = useRef<string | null>(null);
+  const isReconnectingRef = useRef(false);
+  const isSendingRef = useRef(false);
+
+  useEffect(() => {
+    isSendingRef.current = isSending;
+  }, [isSending]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
+    failedMessageIdRef.current = failedMessageId;
+  }, [failedMessageId]);
+
+  useEffect(() => {
+    isReconnectingRef.current = isReconnecting;
+  }, [isReconnecting]);
+
+  const handleConnectionFailure = (errorMessage = "Connection lost") => {
+    if (!isSendingRef.current) return;
+
+    setIsSending(false);
+
+    setMessages((prev) => {
+      const copy = [...prev];
+
+      const last = copy[copy.length - 1];
+
+      if (last?.role === "ai" && last.content === "") {
+        copy.pop();
+      }
+
+      return copy;
+    });
+
+    const lastHuman = [...messagesRef.current]
+      .reverse()
+      .find((m) => m.role === "human");
+
+    setFailedMessageId(lastHuman?.id ?? null);
+
+    setError(errorMessage);
+
+    toast.error(`${errorMessage}. Please reconnect.`);
+  };
 
   useEffect(() => {
     const checkHistory = () => {
@@ -144,12 +196,33 @@ export default function ChatSessionPage() {
     }
   }, [hasMessages]);
 
-  useEffect(() => {
+  const connectSocket = () => {
     const socket = new WebSocket(
       `${process.env.NEXT_PUBLIC_WS_URL}/ws/${sessionId}`,
     );
 
     socket.onopen = () => {
+      if (isReconnectingRef.current && failedMessageIdRef.current) {
+        const failedMessage = messagesRef.current.find(
+          (m) => m.id === failedMessageIdRef.current,
+        );
+
+        if (failedMessage) {
+          setDraft(failedMessage.content);
+
+          setMessages((prev) =>
+            prev.filter((m) => m.id !== failedMessageIdRef.current),
+          );
+        }
+
+        setFailedMessageId(null);
+        setError(null);
+        setIsReconnecting(false);
+
+        composerRef.current
+          ?.querySelector<HTMLTextAreaElement>("textarea")
+          ?.focus();
+      }
       console.log("Connected");
     };
 
@@ -207,24 +280,30 @@ export default function ChatSessionPage() {
           break;
 
         case "error":
-          setIsSending(false);
+          setError(data.message);
+          handleConnectionFailure(data.message);
           break;
       }
     };
 
-    socket.onerror = (err) => {
-      console.error(err);
-      setIsSending(false);
+    socket.onerror = () => {
+      handleConnectionFailure();
     };
 
     socket.onclose = () => {
-      console.log("Disconnected");
+      if (isReconnectingRef.current) return;
+
+      handleConnectionFailure();
     };
 
     socketRef.current = socket;
+  };
+
+  useEffect(() => {
+    connectSocket();
 
     return () => {
-      socket.close();
+      socketRef.current?.close();
     };
   }, [sessionId]);
 
@@ -271,6 +350,16 @@ export default function ChatSessionPage() {
         message: trimmed,
       }),
     );
+  };
+
+  const retryMessage = () => {
+    if (isReconnecting) return;
+
+    socketRef.current?.close();
+
+    setIsReconnecting(true);
+
+    connectSocket();
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -343,9 +432,29 @@ export default function ChatSessionPage() {
                                 : "rounded-bl-md border-border/70 bg-card text-foreground",
                             )}
                           >
-                            <MarkdownRenderer content={message.content} />
+                            {isHuman ? (
+                              message.content
+                            ) : (
+                              <MarkdownRenderer content={message.content} />
+                            )}
                           </div>
                         </div>
+
+                        {isHuman && message.id === failedMessageId ? (
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            disabled={isReconnecting}
+                            onClick={retryMessage}
+                          >
+                            <RefreshCw
+                              className={cn(
+                                "size-4",
+                                isReconnecting && "animate-spin",
+                              )}
+                            />
+                          </Button>
+                        ) : null}
 
                         {isHuman ? (
                           <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border/60 bg-muted text-xs font-semibold text-foreground">
