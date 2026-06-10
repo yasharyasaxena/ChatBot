@@ -32,18 +32,16 @@ message_counts: dict[str, list] = defaultdict(list)
 ingest_counts:  dict[str, list] = defaultdict(list)
 session_counts: dict[str, list] = defaultdict(list)
 
-def _check_limit(store: dict, key: str, limit: int, window: int) -> bool:
-    """Returns True if the key is over the limit (should be blocked)."""
+def _check_limit(store: dict, key: str, limit: int, window: int, cost: int = 1) -> bool:
     now = time.time()
     store[key] = [t for t in store[key] if now - t < window]
-    if len(store[key]) >= limit:
+    if len(store[key]) + cost > limit:
         return True
-    store[key].append(now)
+    store[key].extend([now] * cost)
     return False
 
-def is_message_rate_limited(session_id: str)  -> bool: return _check_limit(message_counts, session_id, limit=10, window=60)
-def is_ingest_rate_limited(ip: str)            -> bool: return _check_limit(ingest_counts,  ip,         limit=5,  window=3600)
-def is_session_rate_limited(ip: str)           -> bool: return _check_limit(session_counts,  ip,         limit=30, window=3600)
+def is_message_rate_limited(session_id: str)    -> bool: return _check_limit(message_counts, session_id, limit=10, window=60)
+def is_session_rate_limited(ip: str)            -> bool: return _check_limit(session_counts,  ip,         limit=30, window=3600)
 
 active_connections: dict[str, set[str]] = defaultdict(set)
 MAX_CONNECTIONS_PER_IP = 5
@@ -106,22 +104,26 @@ def new_session(request: Request):
     return {"session_id": str(uuid.uuid4())}
 
 @web_app.post("/ingest")
-async def ingest(request: Request, file: UploadFile = File(...)):
+async def ingest(request: Request, files: list[UploadFile] = File(...)):
     client_ip = request.client.host
 
-    if is_ingest_rate_limited(client_ip):
-        return JSONResponse(status_code=429, content={"error": "Ingestion rate limit exceeded. Max 5 uploads per hour."})
+    valid_files = [f for f in files if f.filename.lower().endswith(".pdf")]
 
-    if not file.filename.lower().endswith(".pdf"):
-        return JSONResponse(status_code=400, content={"error": "Only PDF files are supported."})
+    if _check_limit(ingest_counts, client_ip, limit=20, window=3600, cost=len(valid_files)):
+        return JSONResponse(status_code=429, content={"error": f"Ingestion rate limit exceeded. This batch requires {len(valid_files)} slots."})
 
-    pdf_bytes = await file.read()
+    results = []
+    for file in files:
+        if not file.filename.lower().endswith(".pdf"):
+            results.append({"filename": file.filename, "status": "skipped", "reason": "not a PDF"})
+            continue
 
-    #run in background
-    ingest_document.spawn(pdf_bytes, file.filename)
+        pdf_bytes = await file.read()
+        ingest_document.spawn(pdf_bytes, file.filename)
+        logging.info(f"[ingest] Queued {file.filename} for processing from {client_ip}")
+        results.append({"filename": file.filename, "status": "processing"})
 
-    logging.info(f"[ingest] Queued {file.filename} for processing from {client_ip}")
-    return {"status": "processing", "filename": file.filename}
+    return {"results": results}
 
 
 @web_app.delete("/document/{doc_stem}")
