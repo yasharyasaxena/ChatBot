@@ -18,9 +18,13 @@ from agent.graph import build_graph
 
 #MODAL Image
 image = (
-    modal.Image.debian_slim()
-    .pip_install_from_requirements("requirements.txt")
-    .run_function(lambda: __import__("docling.document_converter", fromlist=["DocumentConverter"]).DocumentConverter())
+    modal.Image.debian_slim(python_version="3.11")
+    .pip_install_from_pyproject("pyproject.toml")
+    .add_local_python_source("agent", "llm", "pdf", "qdrant", "tools")
+    .run_function(
+        lambda: __import__("docling.document_converter", fromlist=["DocumentConverter"]).DocumentConverter(),
+        secrets=[modal.Secret.from_name("rag-chatbot-secrets")]
+    )
 )
 
 app_modal = modal.App("rag-chatbot", image=image)
