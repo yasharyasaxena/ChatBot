@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 import { useParams } from "next/navigation";
-import { RefreshCw, SendHorizontal, Sparkles } from "lucide-react";
+import { RefreshCw, SendHorizontal, Sparkles, Upload } from "lucide-react";
 
 import MarkdownRenderer from "@/components/markdown";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,13 @@ import {
   statusColorMap,
 } from "@/types/chat";
 import { createId } from "@/lib/utils";
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import UploadDialogContent from "@/components/upload";
 
 const starterCopy = [
   "Search less. Understand more.",
@@ -433,6 +440,19 @@ export default function ChatSessionPage() {
               className="min-h-12 flex-1 resize-none border-0 bg-transparent px-0 py-1 text-base shadow-none placeholder:text-muted-foreground focus-visible:ring-0"
               rows={1}
             />
+
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button className="size-11 rounded-full" variant="outline">
+                  <Upload size={16} />
+                </Button>
+              </DialogTrigger>
+
+              <DialogTitle className="sr-only">Upload files</DialogTitle>
+              <DialogContent className="sm:max-w-3xl max-h-[80vh] overflow-y-auto">
+                <UploadDialogContent />
+              </DialogContent>
+            </Dialog>
 
             <Button
               type="submit"
