@@ -174,6 +174,13 @@ def list_documents(_=Depends(require_admin)):
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
 
+@web_app.get("/document/{doc_stem}/status")
+def document_status(doc_stem: str):
+    from pdf.chunking import parent_collection
+    source_name = f"{doc_stem}.pdf"
+    count = parent_collection.count_documents({"metadata.source": source_name})
+    return {"document": source_name, "indexed": count > 0}
+
 @web_app.websocket("/ws/{session_id}")
 async def chat(websocket: WebSocket, session_id: str):
     client_ip = websocket.client.host
