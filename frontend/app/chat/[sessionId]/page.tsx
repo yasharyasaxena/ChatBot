@@ -31,6 +31,7 @@ import {
   DialogTrigger,
   DialogContent,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import UploadDialogContent from "@/components/upload";
 
@@ -450,6 +451,9 @@ export default function ChatSessionPage() {
 
               <DialogTitle className="sr-only">Upload files</DialogTitle>
               <DialogContent className="sm:max-w-3xl max-h-[80vh] overflow-y-auto">
+                <DialogDescription className="sr-only">
+                  Upload files to ask questions about them.
+                </DialogDescription>
                 <UploadDialogContent />
               </DialogContent>
             </Dialog>
