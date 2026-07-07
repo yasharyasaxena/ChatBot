@@ -66,7 +66,7 @@ export default function Home() {
                   </DialogHeader>
                   <div className="aspect-video w-full">
                     <iframe
-                      src="https://youtu.be/qDh70UJAf-I"
+                      src="https://www.youtube.com/watch?v=qDh70UJAf-I"
                       className="h-full w-full"
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                       allowFullScreen
