@@ -13,6 +13,7 @@ def set_union(a: Set[str], b: Set[str]) -> Set[str]:
 
 class State(MessagesState):
     """State for main agent graph"""
+    final_answer: str = ""
     questionIsClear: bool = False
     conversation_summary: str = ""
     originalQuery: str = ""
@@ -27,7 +28,6 @@ class AgentState(MessagesState):
     question_index: int = 0
     context_summary: str = ""
     retrieval_keys: Annotated[Set[str], set_union] = set()
-    final_answer: str = ""
     agent_answers: List[dict] = []
 
 class QueryAnalysis(BaseModel):

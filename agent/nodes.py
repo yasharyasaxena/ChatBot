@@ -366,7 +366,6 @@ async def collect_answer(state: AgentState):
     answer = last_message.content if is_valid else "Unable to generate an answer."
     logger.info(f"Collected final answer. Valid: {is_valid}, Answer length: {len(answer.split())} words.")
     return {
-        "final_answer": answer,
         "agent_answers": [{"index": state["question_index"], "question": state["question"], "answer": answer}]
     }
 
@@ -374,7 +373,7 @@ async def collect_answer(state: AgentState):
 async def aggregate_answers(state: State):
     """Aggregates multiple answers from different agent iterations into a single comprehensive response."""
     if not state.get("agent_answers"):
-        return {"messages": [AIMessage(content="No answers were generated.")]}
+        return {"messages": [AIMessage(content="No answers were generated.")], "final_answer": ""}
 
     sorted_answers = sorted(state["agent_answers"], key=lambda x: x["index"])
 
@@ -385,4 +384,5 @@ async def aggregate_answers(state: State):
     user_message = HumanMessage(content=f"""Original user question: {state["originalQuery"]}\nRetrieved answers:{formatted_answers}""")
     synthesis_response = await llm.ainvoke([SystemMessage(content=get_aggregation_prompt()), user_message])
     logger.info(f"Generated aggregated response. Response length: {len(synthesis_response.content.split())} words.")
-    return {"messages": [AIMessage(content=synthesis_response.content)]}
+    return {"messages": [AIMessage(content=synthesis_response.content)],
+            "final_answer": synthesis_response.content}

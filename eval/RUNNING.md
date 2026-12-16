@@ -112,3 +112,16 @@ uv run python -m unittest discover -s eval/tests
 ```
 
 The first command writes sibling .ids.csv files. Each reference context has one aligned child and parent ID. Matching ignores leading RAGAS hop tags and whitespace differences. Missing or ambiguous matches become JSON null. Raw CSVs require the original markdown_files directory. The enriched CSVs can run without it. IDs are positional within each source and valid for the same document and chunking version. Regenerate mappings and refresh the index together after changes. The offline integration test checks the two supplied CSVs against the original local Markdown corpus.
+
+## Agent answer evaluation
+
+Run from the project root with GROQ_API_KEY and GEMINI_API_KEY configured. Generation sends questions and retrieved content to Groq. Scoring sends questions, final answers, references and evidence to Gemini. Both stages can consume API quota. The defaults use a fixed sample of 20 development questions proportional to the six question types.
+
+```powershell
+uv run python -m eval.workflow --stage generate --concurrency 1
+uv run python -m eval.workflow --stage score --concurrency 2
+```
+
+Use the same output directory for both commands. The default is experiments/runs/groq-dev20. Omit --stage to run generation then scoring. The concurrency cap applies to questions. A question can trigger multiple model calls. Generation uses Groq GPT-OSS 120B and 20B with the production search depth. Scoring uses GEMINI_MODEL_NAME for RAGAS answer correctness, answer relevancy and faithfulness. Each question file stores the response, retrieved evidence, scores and errors. Missing scores are excluded from summary means. Check counts before interpreting results.
+
+Rerunning a stage retries missing work. Use a fresh --output directory after changing models, prompts or indexing. Use --full for the combined 200 rows in a separate full subdirectory.

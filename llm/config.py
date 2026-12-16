@@ -20,16 +20,19 @@ if _enabled("GEMINI"):
     )
     utility_llm = llm
 elif _enabled("GROQ"):
+    retries = int(os.getenv("GROQ_MAX_RETRIES", "2"))
     llm = ChatGroq(
         model=os.getenv("GROQ_MODEL_NAME", "openai/gpt-oss-120b"),
+        max_retries=retries,
         temperature=0,
     )
     utility_llm = ChatGroq(
         model=os.getenv("GROQ_UTILITY_MODEL_NAME", "openai/gpt-oss-20b"),
+        max_retries=retries,
         temperature=0,
     )
 else:
-    llm = ChatOllama(model=os.getenv("LLM_MODEL_NAME", "qwen2.5:3b"), temperature=0)
+    llm = ChatOllama(model=os.getenv("LLM_MODEL_NAME", "qwen3.5:4b"), temperature=0)
     utility_llm = llm
 
 # Dense embeddings for semantic understanding

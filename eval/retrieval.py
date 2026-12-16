@@ -44,11 +44,10 @@ async def retrieve(tool, query, k, threshold=None):
     return result[:k]
 
 
-def ragas_judge(llm=None, cache_dir=None):
+def structured_judge(llm=None, cache_dir=None):
     if llm is None:
         from llm.config import llm
     from ragas.llms.base import InstructorBaseRagasLLM
-    from ragas.metrics.collections import ContextPrecisionWithReference, ContextRecall
 
     class StructuredJudge(InstructorBaseRagasLLM):
         """Use the project's configured chat model for RAGAS structured responses."""
@@ -78,7 +77,13 @@ def ragas_judge(llm=None, cache_dir=None):
                 path.write_text(result.model_dump_json(), encoding="utf-8")
             return result
 
-    model = StructuredJudge()
+    return StructuredJudge()
+
+
+def ragas_judge(llm=None, cache_dir=None):
+    from ragas.metrics.collections import ContextPrecisionWithReference, ContextRecall
+
+    model = structured_judge(llm, cache_dir)
     precision = ContextPrecisionWithReference(llm=model)
     recall = ContextRecall(llm=model)
 

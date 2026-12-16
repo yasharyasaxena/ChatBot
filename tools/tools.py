@@ -9,10 +9,10 @@ from pdf.retrieval_config import TOP_K
 
 
 @tool(response_format="content_and_artifact")
-async def search_child_chunks(query: str, limit: int = TOP_K) -> tuple[str, list]:
-    """Search relevant child passages. Omit limit to use the configured candidate count."""
+async def search_child_chunks(query: str) -> tuple[str, list]:
+    """Search for relevant child passages using a standalone query."""
     try:
-        results = await search_by_mode(query, limit)
+        results = await search_by_mode(query, TOP_K)
     except Exception:
         logging.exception("Child retrieval failed")
         return "RETRIEVAL_ERROR: Search unavailable", []
