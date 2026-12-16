@@ -1,0 +1,368 @@
+{
+  "baseline": {
+    "k": 3,
+    "cutoff": 0.3,
+    "children": 296,
+    "parents": 64,
+    "dev": {
+      "n": 100,
+      "recall": 0.575,
+      "complete": 0.46,
+      "hit": 0.69,
+      "parents": 2.59,
+      "tokens": 947.97,
+      "by_type": {
+        "comparison": {
+          "n": 15,
+          "recall": 0.43333333333333335,
+          "complete": 0.2,
+          "hit": 0.6666666666666666,
+          "parents": 2.533333333333333,
+          "tokens": 971.8
+        },
+        "conversational": {
+          "n": 10,
+          "recall": 0.7,
+          "complete": 0.7,
+          "hit": 0.7,
+          "parents": 2.5,
+          "tokens": 962.2
+        },
+        "factual": {
+          "n": 30,
+          "recall": 0.6666666666666666,
+          "complete": 0.6666666666666666,
+          "hit": 0.6666666666666666,
+          "parents": 2.6666666666666665,
+          "tokens": 957.2333333333333
+        },
+        "indirect": {
+          "n": 15,
+          "recall": 0.4,
+          "complete": 0.4,
+          "hit": 0.4,
+          "parents": 2.7333333333333334,
+          "tokens": 923.6
+        },
+        "multi": {
+          "n": 20,
+          "recall": 0.5,
+          "complete": 0.1,
+          "hit": 0.9,
+          "parents": 2.4,
+          "tokens": 871.8
+        },
+        "numerical": {
+          "n": 10,
+          "recall": 0.8,
+          "complete": 0.8,
+          "hit": 0.8,
+          "parents": 2.7,
+          "tokens": 1059.1
+        }
+      }
+    },
+    "validation": {
+      "n": 50,
+      "recall": 0.67,
+      "complete": 0.54,
+      "hit": 0.8,
+      "parents": 2.66,
+      "tokens": 1066.46,
+      "by_type": {
+        "comparison": {
+          "n": 8,
+          "recall": 0.5,
+          "complete": 0.125,
+          "hit": 0.875,
+          "parents": 2.875,
+          "tokens": 1083
+        },
+        "conversational": {
+          "n": 5,
+          "recall": 0.6,
+          "complete": 0.6,
+          "hit": 0.6,
+          "parents": 2.6,
+          "tokens": 1097.8
+        },
+        "factual": {
+          "n": 15,
+          "recall": 0.6666666666666666,
+          "complete": 0.6666666666666666,
+          "hit": 0.6666666666666666,
+          "parents": 2.7333333333333334,
+          "tokens": 1195.6666666666667
+        },
+        "indirect": {
+          "n": 7,
+          "recall": 0.8571428571428571,
+          "complete": 0.8571428571428571,
+          "hit": 0.8571428571428571,
+          "parents": 2.142857142857143,
+          "tokens": 808.1428571428571
+        },
+        "multi": {
+          "n": 10,
+          "recall": 0.65,
+          "complete": 0.3,
+          "hit": 1,
+          "parents": 2.7,
+          "tokens": 984.6
+        },
+        "numerical": {
+          "n": 5,
+          "recall": 0.8,
+          "complete": 0.8,
+          "hit": 0.8,
+          "parents": 2.8,
+          "tokens": 1146.4
+        }
+      }
+    }
+  },
+  "control": {
+    "k": 25,
+    "cutoff": null,
+    "children": 296,
+    "parents": 64,
+    "dev": {
+      "n": 100,
+      "recall": 0.965,
+      "complete": 0.93,
+      "hit": 1,
+      "parents": 12.16,
+      "tokens": 4597.18,
+      "by_type": {
+        "comparison": {
+          "n": 15,
+          "recall": 0.9,
+          "complete": 0.8,
+          "hit": 1,
+          "parents": 12.266666666666667,
+          "tokens": 4643.4
+        },
+        "conversational": {
+          "n": 10,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.1,
+          "tokens": 4536.4
+        },
+        "factual": {
+          "n": 30,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.5,
+          "tokens": 4836.566666666667
+        },
+        "indirect": {
+          "n": 15,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.666666666666666,
+          "tokens": 4623.533333333334
+        },
+        "multi": {
+          "n": 20,
+          "recall": 0.9,
+          "complete": 0.8,
+          "hit": 1,
+          "parents": 11.1,
+          "tokens": 4113.2
+        },
+        "numerical": {
+          "n": 10,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.4,
+          "tokens": 4798.9
+        }
+      }
+    },
+    "validation": {
+      "n": 50,
+      "recall": 0.98,
+      "complete": 0.96,
+      "hit": 1,
+      "parents": 12.52,
+      "tokens": 4730.88,
+      "by_type": {
+        "comparison": {
+          "n": 8,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13.125,
+          "tokens": 4734.5
+        },
+        "conversational": {
+          "n": 5,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.4,
+          "tokens": 4904.6
+        },
+        "factual": {
+          "n": 15,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.266666666666667,
+          "tokens": 4878.866666666667
+        },
+        "indirect": {
+          "n": 7,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.428571428571429,
+          "tokens": 4412.857142857143
+        },
+        "multi": {
+          "n": 10,
+          "recall": 0.9,
+          "complete": 0.8,
+          "hit": 1,
+          "parents": 12.8,
+          "tokens": 4764.5
+        },
+        "numerical": {
+          "n": 5,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 4485.4
+        }
+      }
+    }
+  },
+  "final": {
+    "k": 25,
+    "cutoff": null,
+    "children": 294,
+    "parents": 77,
+    "dev": {
+      "n": 100,
+      "recall": 0.96,
+      "complete": 0.92,
+      "hit": 1,
+      "parents": 12.78,
+      "tokens": 4061.79,
+      "by_type": {
+        "comparison": {
+          "n": 15,
+          "recall": 0.8333333333333334,
+          "complete": 0.6666666666666666,
+          "hit": 1,
+          "parents": 13.466666666666667,
+          "tokens": 4389.866666666667
+        },
+        "conversational": {
+          "n": 10,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.7,
+          "tokens": 4126.5
+        },
+        "factual": {
+          "n": 30,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.7,
+          "tokens": 3963.4
+        },
+        "indirect": {
+          "n": 15,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13.533333333333333,
+          "tokens": 4304.666666666667
+        },
+        "multi": {
+          "n": 20,
+          "recall": 0.925,
+          "complete": 0.85,
+          "hit": 1,
+          "parents": 12.1,
+          "tokens": 3846.65
+        },
+        "numerical": {
+          "n": 10,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.3,
+          "tokens": 3866.1
+        }
+      }
+    },
+    "validation": {
+      "n": 50,
+      "recall": 0.98,
+      "complete": 0.96,
+      "hit": 1,
+      "parents": 12.56,
+      "tokens": 4013.94,
+      "by_type": {
+        "comparison": {
+          "n": 8,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13.125,
+          "tokens": 4242.625
+        },
+        "conversational": {
+          "n": 5,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 11.8,
+          "tokens": 3855.6
+        },
+        "factual": {
+          "n": 15,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.466666666666667,
+          "tokens": 4018
+        },
+        "indirect": {
+          "n": 7,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.428571428571429,
+          "tokens": 3938.4285714285716
+        },
+        "multi": {
+          "n": 10,
+          "recall": 0.9,
+          "complete": 0.8,
+          "hit": 1,
+          "parents": 12.9,
+          "tokens": 4121.5
+        },
+        "numerical": {
+          "n": 5,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.2,
+          "tokens": 3684.8
+        }
+      }
+    }
+  }
+}

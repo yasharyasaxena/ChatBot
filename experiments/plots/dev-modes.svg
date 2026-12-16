@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 1285" width="860" height="1285">
+<rect width="100%" height="100%" fill="#f2f6fa"/>
+<g font-family="Segoe UI, sans-serif" fill="#19304a" font-size="14">
+<text x="32" y="42" font-size="25" font-weight="bold">Retrieval comparison · Mode at K = 7 · Threshold none</text>
+<text x="32" y="70">All datasets combined · Each point averages eligible questions · Settings shown at equal intervals</text>
+<rect x="22" y="90" width="816" height="270" rx="12" fill="white"/>
+<text x="43" y="120" font-size="18" font-weight="bold">Recall</text>
+<path d="M92 308 H805" stroke="#dce4ed"/><text x="80" y="313" text-anchor="end">0%</text>
+<path d="M92 270 H805" stroke="#dce4ed"/><text x="80" y="275" text-anchor="end">25%</text>
+<path d="M92 232 H805" stroke="#dce4ed"/><text x="80" y="237" text-anchor="end">50%</text>
+<path d="M92 194 H805" stroke="#dce4ed"/><text x="80" y="199" text-anchor="end">75%</text>
+<path d="M92 156 H805" stroke="#dce4ed"/><text x="80" y="161" text-anchor="end">100%</text>
+<text x="430" y="120" fill="#006f73" font-weight="bold">● Parents</text>
+<text x="115.0" y="341" text-anchor="middle">dense</text>
+<circle cx="115.0" cy="205.39999999999998" r="4" fill="#006f73"/><text x="115.0" y="195.39999999999998" text-anchor="middle" fill="#006f73">67.5%</text>
+<text x="445.0" y="341" text-anchor="middle">hybrid</text>
+<path d="M115.0 205.39999999999998 L445.0 198.56" stroke="#006f73" stroke-width="2.5"/>
+<circle cx="445.0" cy="198.56" r="4" fill="#006f73"/><text x="445.0" y="188.56" text-anchor="middle" fill="#006f73">72.0%</text>
+<text x="775.0" y="341" text-anchor="middle">sparse</text>
+<path d="M445.0 198.56 L775.0 203.12" stroke="#006f73" stroke-width="2.5"/>
+<circle cx="775.0" cy="203.12" r="4" fill="#006f73"/><text x="775.0" y="193.12" text-anchor="middle" fill="#006f73">69.0%</text>
+<text x="625" y="120" fill="#b44613" font-weight="bold">● Children</text>
+<circle cx="115.0" cy="224.39999999999998" r="4" fill="#b44613"/><text x="115.0" y="242.39999999999998" text-anchor="middle" fill="#b44613">55.0%</text>
+<path d="M115.0 224.39999999999998 L445.0 206.16" stroke="#b44613" stroke-width="2.5"/>
+<circle cx="445.0" cy="206.16" r="4" fill="#b44613"/><text x="445.0" y="224.16" text-anchor="middle" fill="#b44613">67.0%</text>
+<path d="M445.0 206.16 L775.0 216.04000000000002" stroke="#b44613" stroke-width="2.5"/>
+<circle cx="775.0" cy="216.04000000000002" r="4" fill="#b44613"/><text x="775.0" y="234.04000000000002" text-anchor="middle" fill="#b44613">60.5%</text>
+<rect x="22" y="375" width="816" height="270" rx="12" fill="white"/>
+<text x="43" y="405" font-size="18" font-weight="bold">Mean reciprocal rank</text>
+<path d="M92 593 H805" stroke="#dce4ed"/><text x="80" y="598" text-anchor="end">0%</text>
+<path d="M92 555 H805" stroke="#dce4ed"/><text x="80" y="560" text-anchor="end">25%</text>
+<path d="M92 517 H805" stroke="#dce4ed"/><text x="80" y="522" text-anchor="end">50%</text>
+<path d="M92 479 H805" stroke="#dce4ed"/><text x="80" y="484" text-anchor="end">75%</text>
+<path d="M92 441 H805" stroke="#dce4ed"/><text x="80" y="446" text-anchor="end">100%</text>
+<text x="430" y="405" fill="#006f73" font-weight="bold">● Parents</text>
+<text x="115.0" y="626" text-anchor="middle">dense</text>
+<circle cx="115.0" cy="507.0041904761905" r="4" fill="#006f73"/><text x="115.0" y="497.0041904761905" text-anchor="middle" fill="#006f73">56.6%</text>
+<text x="445.0" y="626" text-anchor="middle">hybrid</text>
+<path d="M115.0 507.0041904761905 L445.0 499.30285714285714" stroke="#006f73" stroke-width="2.5"/>
+<circle cx="445.0" cy="499.30285714285714" r="4" fill="#006f73"/><text x="445.0" y="489.30285714285714" text-anchor="middle" fill="#006f73">61.6%</text>
+<text x="775.0" y="626" text-anchor="middle">sparse</text>
+<path d="M445.0 499.30285714285714 L775.0 502.8495238095238" stroke="#006f73" stroke-width="2.5"/>
+<circle cx="775.0" cy="502.8495238095238" r="4" fill="#006f73"/><text x="775.0" y="492.8495238095238" text-anchor="middle" fill="#006f73">59.3%</text>
+<text x="625" y="405" fill="#b44613" font-weight="bold">● Children</text>
+<circle cx="115.0" cy="518.1508571428571" r="4" fill="#b44613"/><text x="115.0" y="536.1508571428571" text-anchor="middle" fill="#b44613">49.2%</text>
+<path d="M115.0 518.1508571428571 L445.0 507.7460952380952" stroke="#b44613" stroke-width="2.5"/>
+<circle cx="445.0" cy="507.7460952380952" r="4" fill="#b44613"/><text x="445.0" y="525.7460952380952" text-anchor="middle" fill="#b44613">56.1%</text>
+<path d="M445.0 507.7460952380952 L775.0 509.5013333333333" stroke="#b44613" stroke-width="2.5"/>
+<circle cx="775.0" cy="509.5013333333333" r="4" fill="#b44613"/><text x="775.0" y="527.5013333333334" text-anchor="middle" fill="#b44613">54.9%</text>
+<rect x="22" y="660" width="816" height="270" rx="12" fill="white"/>
+<text x="43" y="690" font-size="18" font-weight="bold">Reference matches</text>
+<path d="M92 878 H805" stroke="#dce4ed"/><text x="80" y="883" text-anchor="end">0%</text>
+<path d="M92 840 H805" stroke="#dce4ed"/><text x="80" y="845" text-anchor="end">25%</text>
+<path d="M92 802 H805" stroke="#dce4ed"/><text x="80" y="807" text-anchor="end">50%</text>
+<path d="M92 764 H805" stroke="#dce4ed"/><text x="80" y="769" text-anchor="end">75%</text>
+<path d="M92 726 H805" stroke="#dce4ed"/><text x="80" y="731" text-anchor="end">100%</text>
+<text x="430" y="690" fill="#006f73" font-weight="bold">● Parent hit rate</text>
+<text x="115.0" y="911" text-anchor="middle">dense</text>
+<circle cx="115.0" cy="760.96" r="4" fill="#006f73"/><text x="115.0" y="750.96" text-anchor="middle" fill="#006f73">77.0%</text>
+<text x="445.0" y="911" text-anchor="middle">hybrid</text>
+<path d="M115.0 760.96 L445.0 753.36" stroke="#006f73" stroke-width="2.5"/>
+<circle cx="445.0" cy="753.36" r="4" fill="#006f73"/><text x="445.0" y="743.36" text-anchor="middle" fill="#006f73">82.0%</text>
+<text x="775.0" y="911" text-anchor="middle">sparse</text>
+<path d="M445.0 753.36 L775.0 757.92" stroke="#006f73" stroke-width="2.5"/>
+<circle cx="775.0" cy="757.92" r="4" fill="#006f73"/><text x="775.0" y="747.92" text-anchor="middle" fill="#006f73">79.0%</text>
+<text x="625" y="690" fill="#b44613" font-weight="bold">● Returned child precision</text>
+<circle cx="115.0" cy="862.8" r="4" fill="#b44613"/><text x="115.0" y="880.8" text-anchor="middle" fill="#b44613">10.0%</text>
+<path d="M115.0 862.8 L445.0 859.1085714285714" stroke="#b44613" stroke-width="2.5"/>
+<circle cx="445.0" cy="859.1085714285714" r="4" fill="#b44613"/><text x="445.0" y="877.1085714285714" text-anchor="middle" fill="#b44613">12.4%</text>
+<path d="M445.0 859.1085714285714 L775.0 860.6285714285714" stroke="#b44613" stroke-width="2.5"/>
+<circle cx="775.0" cy="860.6285714285714" r="4" fill="#b44613"/><text x="775.0" y="878.6285714285714" text-anchor="middle" fill="#b44613">11.4%</text>
+<rect x="22" y="945" width="816" height="270" rx="12" fill="white"/>
+<text x="43" y="975" font-size="18" font-weight="bold">Average context size</text>
+<path d="M92 1163 H805" stroke="#dce4ed"/><text x="80" y="1168" text-anchor="end">0.0</text>
+<path d="M92 1125 H805" stroke="#dce4ed"/><text x="80" y="1130" text-anchor="end">1.8</text>
+<path d="M92 1087 H805" stroke="#dce4ed"/><text x="80" y="1092" text-anchor="end">3.5</text>
+<path d="M92 1049 H805" stroke="#dce4ed"/><text x="80" y="1054" text-anchor="end">5.2</text>
+<path d="M92 1011 H805" stroke="#dce4ed"/><text x="80" y="1016" text-anchor="end">7.0</text>
+<text x="430" y="975" fill="#006f73" font-weight="bold">● Chunks</text>
+<text x="115.0" y="1196" text-anchor="middle">dense</text>
+<circle cx="115.0" cy="1011.0" r="4" fill="#006f73"/><text x="115.0" y="1001.0" text-anchor="middle" fill="#006f73">7.00</text>
+<text x="445.0" y="1196" text-anchor="middle">hybrid</text>
+<path d="M115.0 1011.0 L445.0 1011.0" stroke="#006f73" stroke-width="2.5"/>
+<circle cx="445.0" cy="1011.0" r="4" fill="#006f73"/><text x="445.0" y="1001.0" text-anchor="middle" fill="#006f73">7.00</text>
+<text x="775.0" y="1196" text-anchor="middle">sparse</text>
+<path d="M445.0 1011.0 L775.0 1011.0" stroke="#006f73" stroke-width="2.5"/>
+<circle cx="775.0" cy="1011.0" r="4" fill="#006f73"/><text x="775.0" y="1001.0" text-anchor="middle" fill="#006f73">7.00</text>
+<text x="625" y="975" fill="#b44613" font-weight="bold">● Unique parents</text>
+<circle cx="115.0" cy="1043.3542857142857" r="4" fill="#b44613"/><text x="115.0" y="1061.3542857142857" text-anchor="middle" fill="#b44613">5.51</text>
+<path d="M115.0 1043.3542857142857 L445.0 1037.7085714285715" stroke="#b44613" stroke-width="2.5"/>
+<circle cx="445.0" cy="1037.7085714285715" r="4" fill="#b44613"/><text x="445.0" y="1055.7085714285715" text-anchor="middle" fill="#b44613">5.77</text>
+<path d="M445.0 1037.7085714285715 L775.0 1033.5828571428572" stroke="#b44613" stroke-width="2.5"/>
+<circle cx="775.0" cy="1033.5828571428572" r="4" fill="#b44613"/><text x="775.0" y="1051.5828571428572" text-anchor="middle" fill="#b44613">5.96</text>
+<text x="32" y="1260">Returned precision uses distinct matching child IDs per nonempty result. Missing values are omitted.</text></g></svg>

@@ -140,11 +140,12 @@ async def ingest(request: Request, files: list[UploadFile] = File(...)):
 @web_app.delete("/document/{doc_stem}")
 async def delete_document(doc_stem: str, request: Request, _=Depends(require_admin)):
     """Remove a document's chunks from Qdrant and MongoDB by its stem (filename without .pdf)."""
-    from pdf.chunking import child_vector_store, parent_collection
+    from pdf.chunking import get_vector_store, get_parents
     from qdrant_client.http import models as qmodels
 
     source_name = f"{doc_stem}.pdf"
     try:
+        child_vector_store = get_vector_store()
         child_vector_store.client.delete(
             collection_name=child_vector_store.collection_name,
             points_selector=qmodels.FilterSelector(
@@ -156,7 +157,7 @@ async def delete_document(doc_stem: str, request: Request, _=Depends(require_adm
                 )
             )
         )
-        result = parent_collection.delete_many({"metadata.source": source_name})
+        result = get_parents().delete_many({"metadata.source": source_name})
         logging.info(f"[delete] Removed {result.deleted_count} parent chunks for {source_name}")
         return {"status": "deleted", "document": source_name, "parent_chunks_removed": result.deleted_count}
     except Exception as e:
@@ -167,18 +168,18 @@ async def delete_document(doc_stem: str, request: Request, _=Depends(require_adm
 @web_app.get("/documents")
 def list_documents(_=Depends(require_admin)):
     """List all indexed documents by inspecting unique sources in MongoDB parent chunks."""
-    from pdf.chunking import parent_collection
+    from pdf.chunking import get_parents
     try:
-        sources = parent_collection.distinct("metadata.source")
+        sources = get_parents().distinct("metadata.source")
         return {"documents": sorted(sources)}
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
 
 @web_app.get("/document/{doc_stem}/status")
 def document_status(doc_stem: str):
-    from pdf.chunking import parent_collection
+    from pdf.chunking import get_parents
     source_name = f"{doc_stem}.pdf"
-    count = parent_collection.count_documents({"metadata.source": source_name})
+    count = get_parents().count_documents({"metadata.source": source_name})
     return {"document": source_name, "indexed": count > 0}
 
 @web_app.websocket("/ws/{session_id}")

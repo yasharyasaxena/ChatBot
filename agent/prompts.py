@@ -74,7 +74,7 @@ DOMAIN GUARDRAIL:
 
 Workflow:
 1. Check the compressed context. Identify what has already been retrieved and what is still missing.
-2. Search for 5-7 relevant excerpts using 'search_child_chunks' ONLY for uncovered aspects.
+2. Search for relevant excerpts using the configured default limit of 'search_child_chunks' ONLY for uncovered aspects.
 3. If NONE are relevant, apply rule 3 immediately.
 4. For each relevant but fragmented excerpt, call 'retrieve_parent_chunks' ONE BY ONE — only for IDs not in the compressed context. Never retrieve the same ID twice.
 5. Once context is complete, provide a detailed answer omitting no relevant facts.

@@ -1,0 +1,1550 @@
+{
+  "baseline": {
+    "k": 3,
+    "cutoff": 0.3,
+    "children": 296,
+    "parents": 64,
+    "test": {
+      "n": 50,
+      "recall": 0.67,
+      "complete": 0.6,
+      "hit": 0.74,
+      "parents": 2.58,
+      "tokens": 956.48,
+      "questions": [
+        {
+          "csv_row": 2,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1115
+        },
+        {
+          "csv_row": 3,
+          "question_type": "numerical",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1025
+        },
+        {
+          "csv_row": 4,
+          "question_type": "multi",
+          "recall": 0.5,
+          "complete": 0,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 947
+        },
+        {
+          "csv_row": 5,
+          "question_type": "factual",
+          "recall": 0,
+          "complete": 0,
+          "hit": 0,
+          "parents": 3,
+          "tokens": 1239
+        },
+        {
+          "csv_row": 6,
+          "question_type": "multi",
+          "recall": 0.5,
+          "complete": 0,
+          "hit": 1,
+          "parents": 2,
+          "tokens": 498
+        },
+        {
+          "csv_row": 7,
+          "question_type": "factual",
+          "recall": 0,
+          "complete": 0,
+          "hit": 0,
+          "parents": 3,
+          "tokens": 1334
+        },
+        {
+          "csv_row": 8,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1072
+        },
+        {
+          "csv_row": 9,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1025
+        },
+        {
+          "csv_row": 10,
+          "question_type": "numerical",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 735
+        },
+        {
+          "csv_row": 11,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 1,
+          "tokens": 202
+        },
+        {
+          "csv_row": 12,
+          "question_type": "conversational",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 2,
+          "tokens": 593
+        },
+        {
+          "csv_row": 13,
+          "question_type": "multi",
+          "recall": 0.5,
+          "complete": 0,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1141
+        },
+        {
+          "csv_row": 14,
+          "question_type": "multi",
+          "recall": 0.5,
+          "complete": 0,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1141
+        },
+        {
+          "csv_row": 15,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 2,
+          "tokens": 834
+        },
+        {
+          "csv_row": 16,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1254
+        },
+        {
+          "csv_row": 17,
+          "question_type": "numerical",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1479
+        },
+        {
+          "csv_row": 18,
+          "question_type": "factual",
+          "recall": 0,
+          "complete": 0,
+          "hit": 0,
+          "parents": 3,
+          "tokens": 1045
+        },
+        {
+          "csv_row": 19,
+          "question_type": "comparison",
+          "recall": 0,
+          "complete": 0,
+          "hit": 0,
+          "parents": 3,
+          "tokens": 1203
+        },
+        {
+          "csv_row": 20,
+          "question_type": "comparison",
+          "recall": 0.5,
+          "complete": 0,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1824
+        },
+        {
+          "csv_row": 21,
+          "question_type": "comparison",
+          "recall": 0,
+          "complete": 0,
+          "hit": 0,
+          "parents": 3,
+          "tokens": 1142
+        },
+        {
+          "csv_row": 22,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 2,
+          "tokens": 471
+        },
+        {
+          "csv_row": 23,
+          "question_type": "conversational",
+          "recall": 0,
+          "complete": 0,
+          "hit": 0,
+          "parents": 3,
+          "tokens": 1457
+        },
+        {
+          "csv_row": 24,
+          "question_type": "comparison",
+          "recall": 0,
+          "complete": 0,
+          "hit": 0,
+          "parents": 2,
+          "tokens": 561
+        },
+        {
+          "csv_row": 25,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 2,
+          "tokens": 845
+        },
+        {
+          "csv_row": 26,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 1,
+          "tokens": 273
+        },
+        {
+          "csv_row": 27,
+          "question_type": "multi",
+          "recall": 0.5,
+          "complete": 0,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1179
+        },
+        {
+          "csv_row": 28,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1485
+        },
+        {
+          "csv_row": 29,
+          "question_type": "conversational",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1081
+        },
+        {
+          "csv_row": 30,
+          "question_type": "comparison",
+          "recall": 0,
+          "complete": 0,
+          "hit": 0,
+          "parents": 1,
+          "tokens": 257
+        },
+        {
+          "csv_row": 31,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 802
+        },
+        {
+          "csv_row": 32,
+          "question_type": "factual",
+          "recall": 0,
+          "complete": 0,
+          "hit": 0,
+          "parents": 3,
+          "tokens": 1457
+        },
+        {
+          "csv_row": 33,
+          "question_type": "conversational",
+          "recall": 0,
+          "complete": 0,
+          "hit": 0,
+          "parents": 2,
+          "tokens": 887
+        },
+        {
+          "csv_row": 34,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 1,
+          "tokens": 261
+        },
+        {
+          "csv_row": 35,
+          "question_type": "comparison",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1439
+        },
+        {
+          "csv_row": 36,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 2,
+          "tokens": 688
+        },
+        {
+          "csv_row": 37,
+          "question_type": "indirect",
+          "recall": 0,
+          "complete": 0,
+          "hit": 0,
+          "parents": 3,
+          "tokens": 1059
+        },
+        {
+          "csv_row": 38,
+          "question_type": "numerical",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1102
+        },
+        {
+          "csv_row": 39,
+          "question_type": "comparison",
+          "recall": 0,
+          "complete": 0,
+          "hit": 0,
+          "parents": 3,
+          "tokens": 953
+        },
+        {
+          "csv_row": 40,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 728
+        },
+        {
+          "csv_row": 41,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 2,
+          "tokens": 734
+        },
+        {
+          "csv_row": 42,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 998
+        },
+        {
+          "csv_row": 43,
+          "question_type": "numerical",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 899
+        },
+        {
+          "csv_row": 44,
+          "question_type": "multi",
+          "recall": 0.5,
+          "complete": 0,
+          "hit": 1,
+          "parents": 2,
+          "tokens": 592
+        },
+        {
+          "csv_row": 45,
+          "question_type": "conversational",
+          "recall": 0,
+          "complete": 0,
+          "hit": 0,
+          "parents": 3,
+          "tokens": 1471
+        },
+        {
+          "csv_row": 46,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 2,
+          "tokens": 651
+        },
+        {
+          "csv_row": 47,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 2,
+          "tokens": 706
+        },
+        {
+          "csv_row": 48,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1003
+        },
+        {
+          "csv_row": 49,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 759
+        },
+        {
+          "csv_row": 50,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 2,
+          "tokens": 706
+        },
+        {
+          "csv_row": 51,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1472
+        }
+      ],
+      "by_type": {
+        "comparison": {
+          "n": 7,
+          "recall": 0.21428571428571427,
+          "complete": 0.14285714285714285,
+          "hit": 0.2857142857142857,
+          "parents": 2.5714285714285716,
+          "tokens": 1054.142857142857
+        },
+        "conversational": {
+          "n": 5,
+          "recall": 0.4,
+          "complete": 0.4,
+          "hit": 0.4,
+          "parents": 2.6,
+          "tokens": 1097.8
+        },
+        "factual": {
+          "n": 15,
+          "recall": 0.7333333333333333,
+          "complete": 0.7333333333333333,
+          "hit": 0.7333333333333333,
+          "parents": 2.4,
+          "tokens": 934.0666666666667
+        },
+        "indirect": {
+          "n": 8,
+          "recall": 0.875,
+          "complete": 0.875,
+          "hit": 0.875,
+          "parents": 2.5,
+          "tokens": 900.375
+        },
+        "multi": {
+          "n": 10,
+          "recall": 0.7,
+          "complete": 0.4,
+          "hit": 1,
+          "parents": 2.7,
+          "tokens": 850.2
+        },
+        "numerical": {
+          "n": 5,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 3,
+          "tokens": 1048
+        }
+      }
+    }
+  },
+  "control": {
+    "k": 25,
+    "cutoff": null,
+    "children": 296,
+    "parents": 64,
+    "test": {
+      "n": 50,
+      "recall": 0.97,
+      "complete": 0.94,
+      "hit": 1,
+      "parents": 12.54,
+      "tokens": 4729.18,
+      "questions": [
+        {
+          "csv_row": 2,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 5111
+        },
+        {
+          "csv_row": 3,
+          "question_type": "numerical",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 10,
+          "tokens": 4206
+        },
+        {
+          "csv_row": 4,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4267
+        },
+        {
+          "csv_row": 5,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 10,
+          "tokens": 4565
+        },
+        {
+          "csv_row": 6,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 10,
+          "tokens": 4545
+        },
+        {
+          "csv_row": 7,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 14,
+          "tokens": 5719
+        },
+        {
+          "csv_row": 8,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 15,
+          "tokens": 5085
+        },
+        {
+          "csv_row": 9,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 5037
+        },
+        {
+          "csv_row": 10,
+          "question_type": "numerical",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 11,
+          "tokens": 4354
+        },
+        {
+          "csv_row": 11,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 11,
+          "tokens": 3649
+        },
+        {
+          "csv_row": 12,
+          "question_type": "conversational",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 10,
+          "tokens": 3307
+        },
+        {
+          "csv_row": 13,
+          "question_type": "multi",
+          "recall": 0.5,
+          "complete": 0,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4916
+        },
+        {
+          "csv_row": 14,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 8,
+          "tokens": 3631
+        },
+        {
+          "csv_row": 15,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 11,
+          "tokens": 5139
+        },
+        {
+          "csv_row": 16,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 11,
+          "tokens": 3704
+        },
+        {
+          "csv_row": 17,
+          "question_type": "numerical",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4803
+        },
+        {
+          "csv_row": 18,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 16,
+          "tokens": 6484
+        },
+        {
+          "csv_row": 19,
+          "question_type": "comparison",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 5534
+        },
+        {
+          "csv_row": 20,
+          "question_type": "comparison",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 14,
+          "tokens": 5244
+        },
+        {
+          "csv_row": 21,
+          "question_type": "comparison",
+          "recall": 0.5,
+          "complete": 0,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 5434
+        },
+        {
+          "csv_row": 22,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 4068
+        },
+        {
+          "csv_row": 23,
+          "question_type": "conversational",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 15,
+          "tokens": 5338
+        },
+        {
+          "csv_row": 24,
+          "question_type": "comparison",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 5776
+        },
+        {
+          "csv_row": 25,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 5225
+        },
+        {
+          "csv_row": 26,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 4284
+        },
+        {
+          "csv_row": 27,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 15,
+          "tokens": 5719
+        },
+        {
+          "csv_row": 28,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 5292
+        },
+        {
+          "csv_row": 29,
+          "question_type": "conversational",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4741
+        },
+        {
+          "csv_row": 30,
+          "question_type": "comparison",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 5803
+        },
+        {
+          "csv_row": 31,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4786
+        },
+        {
+          "csv_row": 32,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 15,
+          "tokens": 5297
+        },
+        {
+          "csv_row": 33,
+          "question_type": "conversational",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 14,
+          "tokens": 5067
+        },
+        {
+          "csv_row": 34,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 11,
+          "tokens": 4256
+        },
+        {
+          "csv_row": 35,
+          "question_type": "comparison",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 4698
+        },
+        {
+          "csv_row": 36,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 3895
+        },
+        {
+          "csv_row": 37,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 4177
+        },
+        {
+          "csv_row": 38,
+          "question_type": "numerical",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4047
+        },
+        {
+          "csv_row": 39,
+          "question_type": "comparison",
+          "recall": 0.5,
+          "complete": 0,
+          "hit": 1,
+          "parents": 14,
+          "tokens": 5028
+        },
+        {
+          "csv_row": 40,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 3647
+        },
+        {
+          "csv_row": 41,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 16,
+          "tokens": 5018
+        },
+        {
+          "csv_row": 42,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 9,
+          "tokens": 3737
+        },
+        {
+          "csv_row": 43,
+          "question_type": "numerical",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 17,
+          "tokens": 5802
+        },
+        {
+          "csv_row": 44,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 7,
+          "tokens": 2582
+        },
+        {
+          "csv_row": 45,
+          "question_type": "conversational",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 4860
+        },
+        {
+          "csv_row": 46,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 4751
+        },
+        {
+          "csv_row": 47,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 4099
+        },
+        {
+          "csv_row": 48,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 11,
+          "tokens": 3547
+        },
+        {
+          "csv_row": 49,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 18,
+          "tokens": 6179
+        },
+        {
+          "csv_row": 50,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 4075
+        },
+        {
+          "csv_row": 51,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 16,
+          "tokens": 5931
+        }
+      ],
+      "by_type": {
+        "comparison": {
+          "n": 7,
+          "recall": 0.8571428571428571,
+          "complete": 0.7142857142857143,
+          "hit": 1,
+          "parents": 12.714285714285714,
+          "tokens": 5359.571428571428
+        },
+        "conversational": {
+          "n": 5,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.8,
+          "tokens": 4662.6
+        },
+        "factual": {
+          "n": 15,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.333333333333334,
+          "tokens": 4765.866666666667
+        },
+        "indirect": {
+          "n": 8,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13.875,
+          "tokens": 4902.625
+        },
+        "multi": {
+          "n": 10,
+          "recall": 0.95,
+          "complete": 0.9,
+          "hit": 1,
+          "parents": 11.4,
+          "tokens": 4170.8
+        },
+        "numerical": {
+          "n": 5,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.8,
+          "tokens": 4642.4
+        }
+      }
+    }
+  },
+  "final": {
+    "k": 25,
+    "cutoff": null,
+    "children": 294,
+    "parents": 77,
+    "test": {
+      "n": 50,
+      "recall": 0.98,
+      "complete": 0.96,
+      "hit": 1,
+      "parents": 13.14,
+      "tokens": 4111.66,
+      "questions": [
+        {
+          "csv_row": 2,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4068
+        },
+        {
+          "csv_row": 3,
+          "question_type": "numerical",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 10,
+          "tokens": 2763
+        },
+        {
+          "csv_row": 4,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 15,
+          "tokens": 4478
+        },
+        {
+          "csv_row": 5,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4238
+        },
+        {
+          "csv_row": 6,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4273
+        },
+        {
+          "csv_row": 7,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 15,
+          "tokens": 4740
+        },
+        {
+          "csv_row": 8,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 16,
+          "tokens": 4926
+        },
+        {
+          "csv_row": 9,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 14,
+          "tokens": 4048
+        },
+        {
+          "csv_row": 10,
+          "question_type": "numerical",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 10,
+          "tokens": 3374
+        },
+        {
+          "csv_row": 11,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 10,
+          "tokens": 3243
+        },
+        {
+          "csv_row": 12,
+          "question_type": "conversational",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 11,
+          "tokens": 3645
+        },
+        {
+          "csv_row": 13,
+          "question_type": "multi",
+          "recall": 0.5,
+          "complete": 0,
+          "hit": 1,
+          "parents": 16,
+          "tokens": 4642
+        },
+        {
+          "csv_row": 14,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 10,
+          "tokens": 3438
+        },
+        {
+          "csv_row": 15,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 10,
+          "tokens": 3797
+        },
+        {
+          "csv_row": 16,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 3658
+        },
+        {
+          "csv_row": 17,
+          "question_type": "numerical",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 14,
+          "tokens": 4251
+        },
+        {
+          "csv_row": 18,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 18,
+          "tokens": 5550
+        },
+        {
+          "csv_row": 19,
+          "question_type": "comparison",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 14,
+          "tokens": 3906
+        },
+        {
+          "csv_row": 20,
+          "question_type": "comparison",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 14,
+          "tokens": 4110
+        },
+        {
+          "csv_row": 21,
+          "question_type": "comparison",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 16,
+          "tokens": 4905
+        },
+        {
+          "csv_row": 22,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 11,
+          "tokens": 2822
+        },
+        {
+          "csv_row": 23,
+          "question_type": "conversational",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 4207
+        },
+        {
+          "csv_row": 24,
+          "question_type": "comparison",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 14,
+          "tokens": 4114
+        },
+        {
+          "csv_row": 25,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 11,
+          "tokens": 3619
+        },
+        {
+          "csv_row": 26,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 4001
+        },
+        {
+          "csv_row": 27,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4561
+        },
+        {
+          "csv_row": 28,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 14,
+          "tokens": 4529
+        },
+        {
+          "csv_row": 29,
+          "question_type": "conversational",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 14,
+          "tokens": 4049
+        },
+        {
+          "csv_row": 30,
+          "question_type": "comparison",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 14,
+          "tokens": 4083
+        },
+        {
+          "csv_row": 31,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 4134
+        },
+        {
+          "csv_row": 32,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4031
+        },
+        {
+          "csv_row": 33,
+          "question_type": "conversational",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4611
+        },
+        {
+          "csv_row": 34,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 14,
+          "tokens": 3566
+        },
+        {
+          "csv_row": 35,
+          "question_type": "comparison",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 16,
+          "tokens": 5359
+        },
+        {
+          "csv_row": 36,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 3923
+        },
+        {
+          "csv_row": 37,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 3796
+        },
+        {
+          "csv_row": 38,
+          "question_type": "numerical",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4502
+        },
+        {
+          "csv_row": 39,
+          "question_type": "comparison",
+          "recall": 0.5,
+          "complete": 0,
+          "hit": 1,
+          "parents": 12,
+          "tokens": 3650
+        },
+        {
+          "csv_row": 40,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 16,
+          "tokens": 4724
+        },
+        {
+          "csv_row": 41,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 15,
+          "tokens": 4668
+        },
+        {
+          "csv_row": 42,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 10,
+          "tokens": 3662
+        },
+        {
+          "csv_row": 43,
+          "question_type": "numerical",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 15,
+          "tokens": 4766
+        },
+        {
+          "csv_row": 44,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 6,
+          "tokens": 2018
+        },
+        {
+          "csv_row": 45,
+          "question_type": "conversational",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4438
+        },
+        {
+          "csv_row": 46,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4205
+        },
+        {
+          "csv_row": 47,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4168
+        },
+        {
+          "csv_row": 48,
+          "question_type": "multi",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 11,
+          "tokens": 3320
+        },
+        {
+          "csv_row": 49,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 17,
+          "tokens": 4582
+        },
+        {
+          "csv_row": 50,
+          "question_type": "indirect",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 14,
+          "tokens": 4523
+        },
+        {
+          "csv_row": 51,
+          "question_type": "factual",
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 16,
+          "tokens": 4899
+        }
+      ],
+      "by_type": {
+        "comparison": {
+          "n": 7,
+          "recall": 0.9285714285714286,
+          "complete": 0.8571428571428571,
+          "hit": 1,
+          "parents": 14.285714285714286,
+          "tokens": 4303.857142857143
+        },
+        "conversational": {
+          "n": 5,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.6,
+          "tokens": 4190
+        },
+        "factual": {
+          "n": 15,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 13,
+          "tokens": 4089.8
+        },
+        "indirect": {
+          "n": 8,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 14.25,
+          "tokens": 4386.625
+        },
+        "multi": {
+          "n": 10,
+          "recall": 0.95,
+          "complete": 0.9,
+          "hit": 1,
+          "parents": 12.3,
+          "tokens": 3841
+        },
+        "numerical": {
+          "n": 5,
+          "recall": 1,
+          "complete": 1,
+          "hit": 1,
+          "parents": 12.4,
+          "tokens": 3931.2
+        }
+      }
+    }
+  }
+}

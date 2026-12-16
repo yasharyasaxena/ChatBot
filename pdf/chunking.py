@@ -1,180 +1,87 @@
+"""Index Markdown without deleting or mixing index generations."""
+import argparse
 import os
-import glob
-from pathlib import Path
-from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
-from langchain_qdrant import QdrantVectorStore
-from langchain_qdrant.qdrant import RetrievalMode
+from functools import lru_cache
+from uuid import NAMESPACE_URL, uuid5
+
+from langchain_qdrant import QdrantVectorStore, RetrievalMode
+from pymongo import MongoClient, ReplaceOne
+from qdrant_client import models
+
+from pdf.chunks import MARKDOWN_DIR, chunk_documents, indexed_documents
+from pdf.retrieval_config import INDEX, MODE, SCORE_THRESHOLD, TOP_K
 from qdrant.config import client, ensure_collection
 from llm.config import dense_embeddings, sparse_embeddings
-from pymongo import MongoClient
 
-mongo_client = MongoClient(os.getenv("MONGODB_URI"))
-db = mongo_client[os.getenv("MONGODB_DB", "chatbot_checkpoints")]
-parent_collection = db["parent_chunks"]
 
-MARKDOWN_DIR = "markdown_files"
-CHILD_COLLECTION = "pdf_child_chunks"
+CHILD_COLLECTION = "pdf_child_chunks" + INDEX.suffix
+PARENT_COLLECTION = "parent_chunks" + INDEX.suffix
 
-embedding_dimension = len(dense_embeddings.embed_query("test"))
 
-if not client.collection_exists(CHILD_COLLECTION):
-    ensure_collection(CHILD_COLLECTION, embedding_dimension)
+@lru_cache
+def database():
+    return MongoClient(os.getenv("MONGODB_URI"))[os.getenv("MONGODB_DB", "chatbot_checkpoints")]
 
-child_vector_store = QdrantVectorStore(
-    client=client,
-    collection_name=CHILD_COLLECTION,
-    embedding=dense_embeddings,
-    sparse_embedding=sparse_embeddings,
-    retrieval_mode=RetrievalMode.HYBRID,
-    sparse_vector_name="sparse"
-)
 
-def index_documents(markdown_dir: str = MARKDOWN_DIR):
-    headers_to_split_on = [("#", "H1"), ("##", "H2"), ("###", "H3")]
-    parent_splitter = MarkdownHeaderTextSplitter(headers_to_split_on=headers_to_split_on, strip_headers=False)
-    child_splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=100)
+def get_parents():
+    return database()[PARENT_COLLECTION]
 
-    min_parent_size = 1000
-    max_parent_size = 2000
 
-    all_parent_pairs, all_child_chunks = [], []
-    md_files = sorted(glob.glob(os.path.join(markdown_dir, "*.md")))
+@lru_cache
+def get_vector_store(mode=MODE):
+    name = CHILD_COLLECTION
+    if not client.collection_exists(name):
+        raise RuntimeError(f"Missing index {name}. Build it before searching.")
+    return QdrantVectorStore(
+        client=client, collection_name=name, embedding=dense_embeddings,
+        sparse_embedding=sparse_embeddings, retrieval_mode=RetrievalMode(mode),
+        sparse_vector_name="sparse",
+    )
 
-    if not md_files:
-        print(f"No .md files found in {MARKDOWN_DIR}/")
-        return
 
-    for doc_path_str in md_files:
-        doc_path = Path(doc_path_str)
-        print(f"Processing: {doc_path.name}")
+async def search_by_mode(query: str, limit: int = TOP_K, mode: str = MODE,
+                         score_threshold: float | None = SCORE_THRESHOLD):
+    if limit < 1:
+        raise ValueError("limit must be positive")
+    hits = await get_vector_store(mode).asimilarity_search(
+        query, k=limit, score_threshold=score_threshold)
+    for doc in hits:
+        doc.page_content = doc.metadata.pop("original_text", doc.page_content)
+    return hits
 
-        try:
-            with open(doc_path, "r", encoding="utf-8") as f:
-                md_text = f.read()
-        except Exception as e:
-            print(f"Error reading {doc_path.name}: {e}")
-            continue
 
-        parent_chunks = parent_splitter.split_text(md_text)
-        merged_parents = merge_small_parents(parent_chunks, min_parent_size)
-        split_parents = split_large_parents(merged_parents, max_parent_size, child_splitter)
-        cleaned_parents = clean_small_chunks(split_parents, min_parent_size)
+def index_documents(markdown_dir=MARKDOWN_DIR):
+    encoder = dense_embeddings._client
+    children, pairs = chunk_documents(markdown_dir, tokenizer=encoder.tokenizer)
+    payload = list(indexed_documents(children, encoder))
+    if not payload:
+        raise ValueError("No indexable Markdown documents")
+    name = CHILD_COLLECTION
+    ensure_collection(name, encoder.get_embedding_dimension())
+    if "metadata.source" not in client.get_collection(name).payload_schema:
+        client.create_payload_index(collection_name=name, field_name="metadata.source",
+                                    field_schema=models.PayloadSchemaType.KEYWORD, wait=True)
+    store = get_vector_store()
+    parents = get_parents()
+    ids = [str(uuid5(NAMESPACE_URL, d.metadata["child_id"])) for d in children]
+    parents.bulk_write([
+        ReplaceOne({"_id": pid}, {"_id": pid, "page_content": doc.page_content,
+                                "metadata": doc.metadata}, upsert=True)
+        for pid, doc in pairs
+    ])
+    store.add_documents(payload, ids=ids)
+    # Only retire stale points for the sources just indexed, after both writes succeed.
+    sources = sorted({d.metadata["source"] for d in children})
+    client.delete(collection_name=name, points_selector=models.Filter(
+        must=[models.FieldCondition(key="metadata.source", match=models.MatchAny(any=sources))],
+        must_not=[models.HasIdCondition(has_id=ids)]), wait=True)
+    parents.delete_many({"metadata.source": {"$in": sources}, "_id": {"$nin": [pid for pid,_ in pairs]}})
+    return children, pairs
 
-        for i, p_chunk in enumerate(cleaned_parents):
-            parent_id = f"{doc_path.stem}_parent_{i}"
-            p_chunk.metadata.update({"source": doc_path.stem + ".pdf", "parent_id": parent_id})
-            all_parent_pairs.append((parent_id, p_chunk))
-            children = child_splitter.split_documents([p_chunk])
-            all_child_chunks.extend(children)
-
-    if not all_child_chunks:
-        print("No child chunks to index")
-        return
-
-    print(f"\nIndexing {len(all_child_chunks)} child chunks into Qdrant...")
-    try:
-        child_vector_store.add_documents(all_child_chunks)
-        print("Child chunks indexed successfully")
-    except Exception as e:
-        print(f"Error indexing child chunks: {e}")
-        return
-
-    print(f"Saving {len(all_parent_pairs)} parent chunks to MongoDB...")
-    if all_parent_pairs:
-        sources = {doc.metadata["source"] for _, doc in all_parent_pairs}
-        parent_collection.delete_many({"metadata.source": {"$in": list(sources)}})
-
-        parent_collection.insert_many([
-            {
-                "_id": parent_id,
-                "page_content": doc.page_content,
-                "metadata": doc.metadata
-            }
-            for parent_id, doc in all_parent_pairs
-        ])
-        print(f"Saved {len(all_parent_pairs)} parent chunks to MongoDB")
-
-def merge_small_parents(chunks, min_size):
-    if not chunks:
-        return []
-
-    merged, current = [], None
-
-    for chunk in chunks:
-        if current is None:
-            current = chunk
-        else:
-            current.page_content += "\n\n" + chunk.page_content
-            for k, v in chunk.metadata.items():
-                if k in current.metadata:
-                    current.metadata[k] = f"{current.metadata[k]} -> {v}"
-                else:
-                    current.metadata[k] = v
-
-        if len(current.page_content) >= min_size:
-            merged.append(current)
-            current = None
-
-    if current:
-        if merged:
-            merged[-1].page_content += "\n\n" + current.page_content
-            for k, v in current.metadata.items():
-                if k in merged[-1].metadata:
-                    merged[-1].metadata[k] = f"{merged[-1].metadata[k]} -> {v}"
-                else:
-                    merged[-1].metadata[k] = v
-        else:
-            merged.append(current)
-
-    return merged
-
-def split_large_parents(chunks, max_size, splitter):
-    split_chunks = []
-
-    for chunk in chunks:
-        if len(chunk.page_content) <= max_size:
-            split_chunks.append(chunk)
-        else:
-            large_splitter = RecursiveCharacterTextSplitter(
-                chunk_size=max_size,
-                chunk_overlap=splitter._chunk_overlap
-            )
-            sub_chunks = large_splitter.split_documents([chunk])
-            split_chunks.extend(sub_chunks)
-
-    return split_chunks
-
-def clean_small_chunks(chunks, min_size):
-    cleaned = []
-
-    for i, chunk in enumerate(chunks):
-        if len(chunk.page_content) < min_size:
-            if cleaned:
-                cleaned[-1].page_content += "\n\n" + chunk.page_content
-                for k, v in chunk.metadata.items():
-                    if k in cleaned[-1].metadata:
-                        cleaned[-1].metadata[k] = f"{cleaned[-1].metadata[k]} -> {v}"
-                    else:
-                        cleaned[-1].metadata[k] = v
-            elif i < len(chunks) - 1:
-                chunks[i + 1].page_content = chunk.page_content + "\n\n" + chunks[i + 1].page_content
-                for k, v in chunk.metadata.items():
-                    if k in chunks[i + 1].metadata:
-                        chunks[i + 1].metadata[k] = f"{v} -> {chunks[i + 1].metadata[k]}"
-                    else:
-                        chunks[i + 1].metadata[k] = v
-            else:
-                cleaned.append(chunk)
-        else:
-            cleaned.append(chunk)
-
-    return cleaned
 
 if __name__ == "__main__":
-    if client.collection_exists(CHILD_COLLECTION):
-        print(f"Removing existing Qdrant collection: {CHILD_COLLECTION}")
-        client.delete_collection(CHILD_COLLECTION)
-        ensure_collection(CHILD_COLLECTION, embedding_dimension)
-        
-    os.makedirs(MARKDOWN_DIR, exist_ok=True)
-    index_documents()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--directory", default=MARKDOWN_DIR)
+    args = parser.parse_args()
+    docs, parents = index_documents(args.directory)
+    print(f"Indexed {len(docs)} children and {len(parents)} parents in {INDEX.suffix}.")

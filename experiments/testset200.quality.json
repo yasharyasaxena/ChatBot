@@ -1,0 +1,41 @@
+{
+  "size": 200,
+  "model": "qwen2.5:3b",
+  "seed": 42,
+  "attempts": 668,
+  "rejected": {
+    "number": 147,
+    "format": 79,
+    "review": 130,
+    "overlap": 71,
+    "unsupported": 23,
+    "duplicate": 18
+  },
+  "distribution": {
+    "dev": {
+      "factual": 30,
+      "multi": 20,
+      "comparison": 15,
+      "indirect": 15,
+      "numerical": 10,
+      "conversational": 10
+    },
+    "validation": {
+      "factual": 15,
+      "multi": 10,
+      "comparison": 8,
+      "indirect": 7,
+      "numerical": 5,
+      "conversational": 5
+    },
+    "test": {
+      "factual": 15,
+      "multi": 10,
+      "comparison": 7,
+      "indirect": 8,
+      "numerical": 5,
+      "conversational": 5
+    }
+  },
+  "excluded": 24
+}

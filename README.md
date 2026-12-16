@@ -51,13 +51,13 @@ pip install -r requirements.txt
 
 1. Prepare environment and install dependencies (see Prerequisites).
 2. Configure provider/keys in `llm/config.py`.
-3. Index documents (example):
+3. Configure `QDRANT_HOST`, `QDRANT_API_KEY`, `MONGODB_URI` and optionally `MONGODB_DB`. Build the token index from the full Markdown corpus.
 
 ```bash
-python -c "from pdf.chunking import chunk_and_index; chunk_and_index('markdown_files/222-rajpur-brochure.md')"
+uv run python -m pdf.chunking --directory markdown_files
 ```
 
-Note: Replace the example above with the indexing helper appropriate to your dataset. Check `pdf/chunking.py` and `qdrant/config.py` for concrete functions and configuration.
+The app and ingestion workers use the same token index automatically. See [retrieval configuration](#retrieval-configuration).
 
 4. Run the app server (example):
 
@@ -76,8 +76,19 @@ npm run dev
 ## Configuration
 
 - `llm/config.py` — configure model endpoints, timeouts, and credentials.
-- `qdrant/config.py` — set Qdrant host/port/collection names and indexing parameters.
-- Chunking parameters (in `pdf/chunking.py`) — tune `chunk_size` and `overlap` for best retrieval precision.
+- `qdrant/config.py` connects to Qdrant and creates the vector schema during ingestion.
+
+## Retrieval configuration
+
+[Runtime settings](pdf/retrieval_config.py) · [Experiment results](experiments/README.md) · [Evaluation summary](eval/README.md) · [Evaluation commands](eval/RUNNING.md)
+
+`INDEX` defines the embedding models, metadata prefix limit and token boundaries. The filename and Markdown headings enrich dense and sparse indexing. Search returns the original child passage. The agent can request the full parent by ID. `MODE`, `TOP_K` and `SCORE_THRESHOLD` control search without a rebuild. Reranking and decomposition remain evaluation options.
+
+**Token index**
+
+The app uses only the token collections. Qdrant stores children and MongoDB stores parents. Both collection names include the same settings hash. No environment toggle is required. After changing `INDEX`, rebuild all sources including uploads, then restart the app and workers together. Bump `schema_version` for incompatible preprocessing changes.
+
+The indexing command updates records for supplied sources and removes their stale passages after successful writes. Absent sources remain. MongoDB and Qdrant writes are not transactional. Retry failed builds before serving traffic. The five benchmark brochures produce 294 child points and 77 parents.
 
 ## How RAG is used in this repo
 
