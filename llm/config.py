@@ -6,23 +6,31 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
 from langchain_qdrant.fastembed_sparse import FastEmbedSparse
 
-OLLAMA_MODEL_NAME = os.getenv("LLM_MODEL_NAME", "qwen2.5:3b")
-GEMINI = os.getenv("GEMINI", "false").lower() == "true"
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GROQ = os.getenv("GROQ", "false").lower() == "true"
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
-# Initialize LLM
-if GEMINI and GEMINI_API_KEY:
-    GEMINI_MODEL_NAME = os.getenv("GEMINI_MODEL_NAME", "gemini-3.5-flash")
-    llm = ChatGoogleGenerativeAI(model=GEMINI_MODEL_NAME, google_api_key=GEMINI_API_KEY, temperature=0)
-elif GROQ and GROQ_API_KEY:
-    GROQ_MODEL_NAME = os.getenv("GROQ_MODEL_NAME", "llama-3.3-70b-versatile")
-    GROQ_UTILITY_MODEL_NAME = os.getenv("GROQ_UTILITY_MODEL_NAME", "llama-3.1-8b-instant")
-    llm = ChatGroq(model=GROQ_MODEL_NAME, temperature=0)
-    utility_llm = ChatGroq(model=GROQ_UTILITY_MODEL_NAME, temperature=0)
+def _enabled(provider: str) -> bool:
+    enabled = os.getenv(provider, "").lower() == "true"
+    return enabled and bool(os.getenv(f"{provider}_API_KEY"))
+
+
+if _enabled("GEMINI"):
+    llm = ChatGoogleGenerativeAI(
+        model=os.getenv("GEMINI_MODEL_NAME", "gemini-3.5-flash"),
+        google_api_key=os.environ["GEMINI_API_KEY"],
+        temperature=0,
+    )
+    utility_llm = llm
+elif _enabled("GROQ"):
+    llm = ChatGroq(
+        model=os.getenv("GROQ_MODEL_NAME", "openai/gpt-oss-120b"),
+        temperature=0,
+    )
+    utility_llm = ChatGroq(
+        model=os.getenv("GROQ_UTILITY_MODEL_NAME", "openai/gpt-oss-20b"),
+        temperature=0,
+    )
 else:
-    llm = ChatOllama(model=OLLAMA_MODEL_NAME, temperature=0)
+    llm = ChatOllama(model=os.getenv("LLM_MODEL_NAME", "qwen2.5:3b"), temperature=0)
+    utility_llm = llm
 
 # Dense embeddings for semantic understanding
 dense_embeddings = HuggingFaceEmbeddings(model_name=INDEX.dense_model)
