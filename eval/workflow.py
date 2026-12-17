@@ -13,9 +13,13 @@ from statistics import mean
 from dotenv import load_dotenv
 
 from eval import RUNS
+from eval.references import DATASETS, read
 
 
-def metrics(judge_llm=None):
+METRIC_NAMES = ("answer_correctness", "answer_relevancy", "faithfulness")
+
+
+def metrics(judge_llm):
     from ragas.embeddings.base import BaseRagasEmbedding
     from ragas.metrics.collections import AnswerCorrectness, AnswerRelevancy, Faithfulness
     from eval.retrieval import structured_judge
@@ -91,7 +95,9 @@ async def evaluate(graph, judges, row, path):
             )
         except Exception as exc:
             check_provider(exc)
-            logging.warning("Graph failed for %s (%s)", path.name, type(exc).__name__)
+            detail = getattr(exc, "error", None)
+            logging.warning("Graph failed for %s (%s)%s", path.name, type(exc).__name__,
+                            f": {detail}" if isinstance(detail, str) else "")
             result["errors"]["graph"] = type(exc).__name__
             save(path, result)
             return result
@@ -111,14 +117,7 @@ async def evaluate(graph, judges, row, path):
                 continue
             inputs["retrieved_contexts"] = result["retrieved_contexts"]
         try:
-            try:
-                verdict = await asyncio.wait_for(judge.ascore(**inputs), timeout=240)
-            except Exception as exc:
-                if getattr(exc, "code", None) != 503:
-                    raise
-                logging.warning("Gemini busy. Retrying %s for %s", name, path.name)
-                await asyncio.sleep(10)
-                verdict = await asyncio.wait_for(judge.ascore(**inputs), timeout=240)
+            verdict = await asyncio.wait_for(judge.ascore(**inputs), timeout=240)
             score = float(verdict.value)
             if not math.isfinite(score):
                 raise ValueError("Undefined score")
@@ -131,9 +130,17 @@ async def evaluate(graph, judges, row, path):
     return result
 
 
+def reviewed_rows(full=False, split=None):
+    rows = read_rows("workflow200.v2.csv" if full or split else "workflow.dev20.v2.csv")
+    return [row for row in rows if row["split"] == split] if split else rows
+
+
+def read_rows(name):
+    return read(DATASETS / name)
+
+
 def sample_rows():
-    with Path("eval/datasets/testset200.dev.csv").open(encoding="utf-8-sig", newline="") as f:
-        rows = list(csv.DictReader(f))
+    rows = read_rows("testset200.dev.csv")
     rng = random.Random(42)
     selected = []
     for kind in sorted({row["question_type"] for row in rows}):
@@ -152,12 +159,13 @@ async def run_stage(rows, output, concurrency, graph=None, judges=None):
             print(i, row["question_type"], result["scores"], result["errors"], flush=True)
             return result
 
-    return await asyncio.gather(*(process(i, row) for i, row in enumerate(rows, 1)))
+    return await asyncio.gather(*(process(int(row.get("id", i)), row) for i, row in enumerate(rows, 1)))
 
 
-def report(output, results):
+def report(output, rows, results):
+    output.mkdir(parents=True, exist_ok=True)
     summary = {"questions": len(results), "answers": sum("response" in r for r in results)}
-    names = ("answer_correctness", "answer_relevancy", "faithfulness")
+    names = METRIC_NAMES
     summary["fully_scored"] = sum(all(n in r["scores"] for n in names) for r in results)
     for name in names:
         values = [r["scores"][name] for r in results if name in r["scores"]]
@@ -165,67 +173,107 @@ def report(output, results):
     with (output / "results.csv").open("w", encoding="utf-8-sig", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["id", "split", "user_input", "reference", "response", *names, "errors"])
-        for i, r in enumerate(results, 1):
-            writer.writerow([i, r["split"], r["user_input"], r["reference"], r.get("response", ""),
+        for i, (row, r) in enumerate(zip(rows, results, strict=True), 1):
+            writer.writerow([row.get("id", i), r["split"], r["user_input"], r["reference"], r.get("response", ""),
                              *(r["scores"].get(n) for n in names), json.dumps(r["errors"])])
     save(output / "summary.json", summary)
     print(summary, flush=True)
 
 
-async def main():
+def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=RUNS / "groq-dev20")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--ollama", action="store_true", help="Generate locally using LLM_MODEL_NAME")
     parser.add_argument("--stage", choices=["generate", "score", "both", "report"], default="both")
     parser.add_argument("--concurrency", type=int, help="Concurrent questions per stage (default 1 for generation, 2 for scoring)")
     parser.add_argument("--limit", type=int)
-    parser.add_argument("--full", action="store_true", help="Use all 200 rows in a separate directory")
+    dataset = parser.add_mutually_exclusive_group()
+    dataset.add_argument("--full", action="store_true", help="Use all 200 rows in a separate directory")
+    dataset.add_argument("--split", choices=["dev", "validation", "test"], help="Run one reviewed split")
+    parser.add_argument("--reviewed", action="store_true", help="Use source-reviewed questions (default sample of 20)")
     args = parser.parse_args()
+    if args.split and not args.reviewed:
+        parser.error("--split requires --reviewed")
     if (args.concurrency is not None and args.concurrency < 1) or (args.limit is not None and args.limit < 1):
         parser.error("Concurrency and limit must be positive")
     load_dotenv()
     os.environ.update(LANGSMITH_TRACING="false", LANGCHAIN_TRACING_V2="false")
     if args.stage in ("score", "both") and not os.getenv("GEMINI_API_KEY"):
         parser.error("Set GEMINI_API_KEY for scoring")
-    if args.full:
-        with Path("eval/datasets/testset200.csv").open(encoding="utf-8-sig", newline="") as f:
-            rows = list(csv.DictReader(f))
-        args.output = args.output / "full"
-    else:
-        rows = sample_rows()
-    rows = rows[:args.limit]
-    args.output.mkdir(parents=True, exist_ok=True)
-    if args.stage == "report":
-        results = await run_stage(rows, args.output, 1)
-        report(args.output, results)
-        return 0
-    if args.stage != "score":
+    if args.stage in ("generate", "both") and not args.ollama:
         os.environ.setdefault("GROQ_MAX_RETRIES", "6")
         if not os.getenv("GROQ_API_KEY"):
             parser.error("Set GROQ_API_KEY for generation")
+    return args
+
+
+def prepare_run(args):
+    source = args.output
+    if source is None:
+        provider = "ollama" if args.ollama else "groq"
+        source = RUNS / f"{provider}-dev20"
+
+    output = source
+    if args.reviewed:
+        rows = reviewed_rows(args.full, args.split)
+        output = source / ("workflow200-v2" if args.full or args.split else "reviewed-v2")
+    elif args.full:
+        rows = read_rows("testset200.csv")
+        output = source / "full"
+    else:
+        rows = sample_rows()
+    rows = rows[:args.limit]
+    output.mkdir(parents=True, exist_ok=True)
+    return rows, output
+
+
+def generation_graph(args):
+    if args.ollama:
+        os.environ.update(GROQ="false", GEMINI="false")
+    else:
         os.environ.update(
             GROQ="true", GEMINI="false",
             GROQ_MODEL_NAME="openai/gpt-oss-120b",
             GROQ_UTILITY_MODEL_NAME="openai/gpt-oss-20b",
         )
-        from agent.graph import build_graph
-        from llm.config import llm, utility_llm
+    from agent.graph import build_graph
+    from llm.config import llm, utility_llm
 
-        print("Generation", llm.model_name, utility_llm.model_name, flush=True)
-        results = await run_stage(rows, args.output, args.concurrency or 1, graph=build_graph(None))
-        report(args.output, results)
-    if args.stage != "generate":
-        if args.stage == "score":
-            os.environ.update(GEMINI="true", GROQ="false")
-        from langchain_google_genai import ChatGoogleGenerativeAI
+    models = llm.model if args.ollama else (llm.model_name, utility_llm.model_name)
+    print("Generation", models, flush=True)
+    return build_graph(None)
 
-        judge = ChatGoogleGenerativeAI(
-            model=os.getenv("GEMINI_MODEL_NAME", "gemini-3.5-flash"),
-            google_api_key=os.environ["GEMINI_API_KEY"], temperature=0,
-        )
-        results = await run_stage(rows, args.output, args.concurrency or 2, judges=metrics(judge))
-        report(args.output, results)
+
+def scoring_metrics():
+    from langchain_google_genai import ChatGoogleGenerativeAI
+
+    judge = ChatGoogleGenerativeAI(
+        model=os.getenv("GEMINI_MODEL_NAME", "gemini-3.5-flash"),
+        google_api_key=os.environ["GEMINI_API_KEY"], temperature=0,
+    )
+    return metrics(judge)
+
+
+def result_status(results):
     return int(any(r["errors"] or "response" not in r for r in results))
 
 
+async def main():
+    args = parse_args()
+    rows, output = prepare_run(args)
+    if args.stage in ("generate", "both"):
+        results = await run_stage(rows, output, args.concurrency or 1, graph=generation_graph(args))
+    if args.stage in ("score", "both"):
+        results = await run_stage(rows, output, args.concurrency or 2, judges=scoring_metrics())
+    elif args.stage == "report":
+        results = await run_stage(rows, output, 1)
+    report(output / args.split if args.split else output, rows, results)
+    return 0 if args.stage == "report" else result_status(results)
+
+
 if __name__ == "__main__":
-    raise SystemExit(asyncio.run(main()))
+    try:
+        raise SystemExit(asyncio.run(main()))
+    except KeyboardInterrupt:
+        print("Interrupted. Completed rows are saved. Resume with the same arguments.", flush=True)
+        raise SystemExit(130) from None

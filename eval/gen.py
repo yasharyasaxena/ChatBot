@@ -108,15 +108,21 @@ def validate(question, answer, docs, kind, seen):
     return None
 
 
+def source_text(docs):
+    excerpts = []
+    for doc in docs:
+        source = doc.metadata["source"]
+        excerpts.append(f"{PROJECTS.get(source, source)}: {doc.page_content}")
+    return "\n".join(excerpts)
+
+
 def synthesize(client, model, docs, kind, seed):
-    evidence = "\n".join(PROJECTS.get(d.metadata["source"], d.metadata["source"]) + ": " + d.page_content
-                         for d in docs)
     prompt = f"""Write ONE realistic standalone English real estate customer question and its brief factual answer.
 {TYPES[kind]} Explicitly name the project(s) in the question. Require every source below.
 Use only stated facts. Retain exact names, measurements and numbers. No references to passages or documents.
 Choose a fact with an explicit answer. Use a short direct answer of at most 35 words. Never ask a follow-up.
 Do not ask about account numbers, personal data, or unreadable diagrams. If unsuitable return empty strings.
-Sources:\n{evidence}"""
+Sources:\n{source_text(docs)}"""
     schema = {"type": "object", "properties": {k: {"type": "string"} for k in ("question", "answer")},
               "required": ["question", "answer"], "additionalProperties": False}
     response = client.chat(model=model, messages=[{"role": "user", "content": prompt}], format=schema,
@@ -128,12 +134,10 @@ Sources:\n{evidence}"""
 
 
 def supported(client, model, question, answer, docs):
-    evidence = "\n".join(PROJECTS.get(d.metadata["source"], d.metadata["source"]) + ": " + d.page_content
-                         for d in docs)
     prompt = f"""Review a real-estate question for a retrieval test. Are all claims supported by the sources?
 Reject invented facts, incorrect numbers, unanswerable or vague questions, unanswered parts and irrelevant sources.
 Accept only when the answer directly answers the question and every source is relevant.
-Sources:\n{evidence}\nQuestion: {question}\nAnswer: {answer}\nReturn whether it passes."""
+Sources:\n{source_text(docs)}\nQuestion: {question}\nAnswer: {answer}\nReturn whether it passes."""
     schema = {"type":"object", "properties":{"pass":{"type":"boolean"}}, "required":["pass"]}
     result = client.chat(model=model, messages=[{"role":"user","content":prompt}], format=schema,
                          options={"temperature":0, "num_predict":24, "num_ctx":4096})
@@ -215,11 +219,8 @@ def main():
                 break
         else:
             raise SystemExit(f"Could not fill {split}/{kind}. Progress saved in {checkpoint}")
-    from ragas.testset.synthesizers.testset_schema import Testset
-    samples = Testset.from_list([{k: v for k,v in r.items() if k not in ('split','question_type')} for r in rows]).to_list()
-    mapped = annotate(samples, chunks)
-    for row, original in zip(mapped, rows, strict=True):
-        row.update(split=original["split"], question_type=original["question_type"])
+    mapped = annotate(rows, chunks)
+    for row in mapped:
         if not all(values(row["reference_child_ids"]) + values(row["reference_parent_ids"])):
             raise ValueError("Unresolved reference")
     save(out, mapped)

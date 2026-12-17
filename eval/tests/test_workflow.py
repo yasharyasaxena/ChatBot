@@ -4,10 +4,28 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from eval.workflow import evaluate, run_stage, sample_rows
+from eval.workflow import evaluate, report, reviewed_rows, run_stage, sample_rows
 
 
 class WorkflowTest(unittest.IsolatedAsyncioTestCase):
+    def test_reviewed_splits_keep_checkpoint_ids_in_reports(self):
+        import csv
+
+        full = reviewed_rows(full=True)
+        self.assertEqual(len(full), 200)
+        for split, count in (("dev", 100), ("validation", 50), ("test", 50)):
+            rows = reviewed_rows(split=split)
+            self.assertEqual(len(rows), count)
+            self.assertEqual(rows, [row for row in full if row["split"] == split])
+
+        row = next(row for row in full if row["id"] != "1")
+        result = dict(row, scores={}, errors={})
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            report(path, [row], [result])
+            with (path / "results.csv").open(encoding="utf-8-sig", newline="") as stream:
+                self.assertEqual(next(csv.DictReader(stream))["id"], row["id"])
+
     async def test_model_not_found_stops_before_writing_failed_rows(self):
         from unittest.mock import patch
         error = RuntimeError("unavailable model")

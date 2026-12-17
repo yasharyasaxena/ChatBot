@@ -115,13 +115,13 @@ The first command writes sibling .ids.csv files. Each reference context has one 
 
 ## Agent answer evaluation
 
-Run from the project root with GROQ_API_KEY and GEMINI_API_KEY configured. Generation sends questions and retrieved content to Groq. Scoring sends questions, final answers, references and evidence to Gemini. Both stages can consume API quota. The defaults use a fixed sample of 20 development questions proportional to the six question types.
+Run from the repository root. The default generator uses Groq GPT-OSS and requires `GROQ_API_KEY`. Pass `--ollama` to use local Ollama with `LLM_MODEL_NAME` (default `qwen3.5:4b`). Scoring uses Gemini with `GEMINI_API_KEY` and `GEMINI_MODEL_NAME` for RAGAS answer correctness, answer relevancy, and faithfulness.
 
 ```powershell
-uv run python -m eval.workflow --stage generate --concurrency 1
-uv run python -m eval.workflow --stage score --concurrency 2
+uv run python -m eval.workflow --ollama --reviewed --full --stage generate --output experiments/runs/ollama-fixed
+uv run python -m eval.workflow --ollama --reviewed --full --stage score --output experiments/runs/ollama-fixed
 ```
 
-Use the same output directory for both commands. The default is experiments/runs/groq-dev20. Omit --stage to run generation then scoring. The concurrency cap applies to questions. A question can trigger multiple model calls. Generation uses Groq GPT-OSS 120B and 20B with the production search depth. Scoring uses GEMINI_MODEL_NAME for RAGAS answer correctness, answer relevancy and faithfulness. Each question file stores the response, retrieved evidence, scores and errors. Missing scores are excluded from summary means. Check counts before interpreting results.
+Use the same options to resume. Completed answers and scores are reused from each question's numbered JSON file. Choose a fresh `--output` after changing models, prompts, or the index. Use `--stage report` to regenerate `results.csv` and `summary.json` offline, or omit `--stage` to generate and score. `--concurrency` caps concurrent questions and `--limit` selects the first rows for a quick check. Missing scores are excluded from metric means.
 
-Rerunning a stage retries missing work. Use a fresh --output directory after changing models, prompts or indexing. Use --full for the combined 200 rows in a separate full subdirectory.
+The default dataset is a fixed sample of 20 development questions. `--reviewed` selects the source-checked questions. With `--full`, it uses all 200 rows from [workflow200.v2.csv](datasets/workflow200.v2.csv). Use `--reviewed --split dev`, `validation`, or `test` to select one split from that file. Full and split runs share checkpoints under `workflow200-v2`. Split reports go in their own subdirectories. Runs without `--reviewed` use the original benchmark questions and references.

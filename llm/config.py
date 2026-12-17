@@ -32,7 +32,12 @@ elif _enabled("GROQ"):
         temperature=0,
     )
 else:
-    llm = ChatOllama(model=os.getenv("LLM_MODEL_NAME", "qwen3.5:4b"), temperature=0)
+    llm = ChatOllama(
+        model=os.getenv("LLM_MODEL_NAME", "qwen3.5:4b"),
+        temperature=0,
+        reasoning=False,
+        num_ctx=int(os.getenv("OLLAMA_NUM_CTX", "16384")),
+    )
     utility_llm = llm
 
 # Dense embeddings for semantic understanding

@@ -1,4 +1,5 @@
 from langgraph.types import Send, Command
+from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage, RemoveMessage, ToolMessage
 from typing import Any, Callable, Literal, Set
 from agent.prompts import (
@@ -169,10 +170,14 @@ async def rewrite_query(state: State):
     context_section += f"User Query:\n{last_message.content}\n"
 
     llm_with_structure = llm.with_config(temperature=0.1).with_structured_output(QueryAnalysis)
-    response = await llm_with_structure.ainvoke([
-        SystemMessage(content=get_rewrite_query_prompt()), 
-        HumanMessage(content=context_section)
-    ])
+    try:
+        response = await llm_with_structure.ainvoke([
+            SystemMessage(content=get_rewrite_query_prompt()),
+            HumanMessage(content=context_section),
+        ])
+    except OutputParserException:
+        logger.warning("Could not parse query rewrite. Using the original question.")
+        response = QueryAnalysis(is_clear=True)
 
     rewritten_questions = [q.strip() for q in response.questions if q and q.strip()]
 
@@ -233,19 +238,24 @@ async def orchestrator(state: AgentState):
     return {"messages": [response], "tool_call_count": len(tool_calls) if tool_calls else 0, "iteration_count": 1}
 
 @traceable(run_type="chain", name="route.after_orchestrator", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
-async def route_after_orchestrator_call(state: AgentState) -> Literal["tool", "fallback_response", "collect_answer"]:
+async def route_after_orchestrator_call(state: AgentState) -> Literal["tools", "fallback_response", "collect_answer"]:
     """Determines next step after agent response: whether to call tools again, fallback, or collect answer."""
     iteration = state.get("iteration_count", 0)
     tool_count = state.get("tool_call_count", 0)
-
-    if iteration >= MAX_ITERATIONS or tool_count > MAX_TOOL_CALLS:
-        return "fallback_response"
 
     last_message = state["messages"][-1]
     tool_calls = getattr(last_message, "tool_calls", None) or []
 
     if not tool_calls:
         return "collect_answer"
+
+    if iteration >= MAX_ITERATIONS or tool_count > MAX_TOOL_CALLS:
+        return "fallback_response"
+
+    keys = [retrieval_key(call) for call in tool_calls]
+    if all(key in state.get("retrieval_keys", set()) for key in keys):
+        logger.info("All requested retrievals have already run. Answering from available evidence.")
+        return "fallback_response"
 
     return "tools"
 
@@ -281,6 +291,18 @@ async def fallback_response(state: AgentState):
     response = await llm.ainvoke([SystemMessage(content=get_fallback_response_prompt()), HumanMessage(content=prompt_content)])
     return {"messages": [response]}
 
+def retrieval_key(call: dict) -> str | None:
+    if call["name"] == "retrieve_parent_chunks":
+        parent_id = call["args"].get("parent_id")
+        if isinstance(parent_id, str) and parent_id.strip():
+            return f"parent::{parent_id.strip()}"
+    elif call["name"] == "search_child_chunks":
+        query = call["args"].get("query")
+        if isinstance(query, str) and query.strip():
+            return f"search::{' '.join(query.lower().split())}"
+    return None
+
+
 @traceable(run_type="chain", name="route.should_compress_context", process_inputs=_trace_inputs, process_outputs=_trace_outputs)
 async def should_compress_context(state: AgentState) -> Command[Literal["compress_context", "orchestrator"]]:
     """Determines whether to compress context based on token count and tool calls."""
@@ -289,18 +311,7 @@ async def should_compress_context(state: AgentState) -> Command[Literal["compres
     new_ids: Set[str] = set()
     for msg in reversed(messages):
         if isinstance(msg, AIMessage) and getattr(msg, "tool_calls", None):
-            for tc in msg.tool_calls:
-                if tc["name"] == "retrieve_parent_chunks":
-                    raw = tc["args"].get("parent_id") or tc["args"].get("id") or tc["args"].get("ids") or []
-                    if isinstance(raw, str):
-                        new_ids.add(f"parent::{raw}")
-                    else:
-                        new_ids.update(f"parent::{r}" for r in raw)
-
-                elif tc["name"] == "search_child_chunks":
-                    query = tc["args"].get("query", "")
-                    if query:
-                        new_ids.add(f"search::{query}")
+            new_ids.update(key for call in msg.tool_calls if (key := retrieval_key(call)))
             break
 
     updated_ids = state.get("retrieval_keys", set()) | new_ids
@@ -309,7 +320,9 @@ async def should_compress_context(state: AgentState) -> Command[Literal["compres
     current_token_summary = await estimate_context_tokens([HumanMessage(content=state.get("context_summary", ""))])
     current_tokens = current_token_messages + current_token_summary
 
-    max_allowed = BASE_TOKEN_THRESHOLD + int(current_token_summary * TOKEN_GROWTH_FACTOR)
+    model_context = getattr(llm, "num_ctx", None)
+    base_threshold = model_context // 2 if model_context else BASE_TOKEN_THRESHOLD
+    max_allowed = base_threshold + int(current_token_summary * TOKEN_GROWTH_FACTOR)
 
     goto = "compress_context" if current_tokens > max_allowed else "orchestrator"
     logger.info(f"Context token count: {current_tokens}, Max allowed: {max_allowed}, Goto: {goto}")
@@ -341,7 +354,10 @@ async def compress_context(state: AgentState):
             conversation_text += f"[TOOL RESULT — {tool_name}]\n{msg.content}\n\n"
 
     summary_response = await utility_llm.ainvoke([SystemMessage(content=get_context_compression_prompt()), HumanMessage(content=conversation_text)])
-    new_summary = summary_response.content
+    new_summary = summary_response.content.strip()
+    if not new_summary:
+        logger.warning("Context compression returned an empty summary. Keeping the retrieved messages.")
+        return {}
 
     retrieved_ids: Set[str] = state.get("retrieval_keys", set())
     if retrieved_ids:

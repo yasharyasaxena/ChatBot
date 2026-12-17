@@ -1,6 +1,7 @@
 """Benchmark a ranked retrieval tool against one or more RAGAS CSVs."""
 import argparse
 import asyncio
+import hashlib
 import importlib
 import inspect
 import json
@@ -56,25 +57,16 @@ def structured_judge(llm=None, cache_dir=None):
             return llm.with_structured_output(response_model).invoke(prompt)
 
         async def agenerate(self, prompt, response_model):
+            structured = llm.with_structured_output(response_model)
             if cache_dir is None:
-                return await llm.with_structured_output(response_model).ainvoke(prompt)
-            import hashlib
-            key = json.dumps([llm.model, response_model.model_json_schema(), prompt], sort_keys=True)
+                return await structured.ainvoke(prompt)
+            key = json.dumps(["ragas", llm.model, response_model.model_json_schema(), prompt], sort_keys=True)
             path = cache_dir / (hashlib.sha256(key.encode()).hexdigest() + ".json")
             if path.exists():
                 return response_model.model_validate_json(path.read_text(encoding="utf-8"))
-            structured = llm.with_structured_output(response_model)
-            try:
-                result = await structured.ainvoke(prompt + "\nNever repeat a statement. Stop the JSON array "
-                                                   "immediately after the last distinct claim in the reference.")
-                if not getattr(result, "classifications", True):
-                    raise ValueError("Missing classifications")
-            except ValueError:
-                result = await structured.ainvoke(prompt + "\nBe concise. Give one short reason per verdict. "
-                                                   "Classify each reference claim only once.")
-            if getattr(result, "classifications", True):
-                cache_dir.mkdir(parents=True, exist_ok=True)
-                path.write_text(result.model_dump_json(), encoding="utf-8")
+            result = await structured.ainvoke(prompt)
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            path.write_text(result.model_dump_json(), encoding="utf-8")
             return result
 
     return StructuredJudge()
