@@ -124,4 +124,6 @@ uv run python -m eval.workflow --ollama --reviewed --full --stage score --output
 
 Use the same options to resume. Completed answers and scores are reused from each question's numbered JSON file. Choose a fresh `--output` after changing models, prompts, or the index. Use `--stage report` to regenerate `results.csv` and `summary.json` offline, or omit `--stage` to generate and score. `--concurrency` caps concurrent questions and `--limit` selects the first rows for a quick check. Missing scores are excluded from metric means.
 
+`--gemini-rpm` paces new Gemini scoring calls across all metrics in one process and defaults to 10. Lower it if your quota is smaller or other jobs share the project. SDK retries and daily or token quotas still apply.
+
 The default dataset is a fixed sample of 20 development questions. `--reviewed` selects the source-checked questions. With `--full`, it uses all 200 rows from [workflow200.v2.csv](datasets/workflow200.v2.csv). Use `--reviewed --split dev`, `validation`, or `test` to select one split from that file. Full and split runs share checkpoints under `workflow200-v2`. Split reports go in their own subdirectories. Runs without `--reviewed` use the original benchmark questions and references.

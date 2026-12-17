@@ -124,8 +124,10 @@ async def evaluate(graph, judges, row, path):
             scores[name] = score
         except Exception as exc:
             check_provider(exc)
-            logging.warning("%s failed for %s (%s)", name, path.name, type(exc).__name__)
-            result["errors"][name] = type(exc).__name__
+            status = getattr(exc, "status_code", None) or getattr(exc, "code", None)
+            error = f"{type(exc).__name__} (HTTP {status})" if isinstance(status, int) else type(exc).__name__
+            logging.warning("%s failed for %s: %s", name, path.name, error)
+            result["errors"][name] = error
         save(path, result)
     return result
 
@@ -186,6 +188,7 @@ def parse_args():
     parser.add_argument("--ollama", action="store_true", help="Generate locally using LLM_MODEL_NAME")
     parser.add_argument("--stage", choices=["generate", "score", "both", "report"], default="both")
     parser.add_argument("--concurrency", type=int, help="Concurrent questions per stage (default 1 for generation, 2 for scoring)")
+    parser.add_argument("--gemini-rpm", type=int, default=10, help="Pace Gemini scoring calls per minute (default 10)")
     parser.add_argument("--limit", type=int)
     dataset = parser.add_mutually_exclusive_group()
     dataset.add_argument("--full", action="store_true", help="Use all 200 rows in a separate directory")
@@ -196,6 +199,8 @@ def parse_args():
         parser.error("--split requires --reviewed")
     if (args.concurrency is not None and args.concurrency < 1) or (args.limit is not None and args.limit < 1):
         parser.error("Concurrency and limit must be positive")
+    if args.gemini_rpm < 1:
+        parser.error("--gemini-rpm must be positive")
     load_dotenv()
     os.environ.update(LANGSMITH_TRACING="false", LANGCHAIN_TRACING_V2="false")
     if args.stage in ("score", "both") and not os.getenv("GEMINI_API_KEY"):
@@ -244,12 +249,14 @@ def generation_graph(args):
     return build_graph(None)
 
 
-def scoring_metrics():
+def scoring_metrics(rpm):
+    from langchain_core.rate_limiters import InMemoryRateLimiter
     from langchain_google_genai import ChatGoogleGenerativeAI
 
     judge = ChatGoogleGenerativeAI(
         model=os.getenv("GEMINI_MODEL_NAME", "gemini-3.5-flash"),
         google_api_key=os.environ["GEMINI_API_KEY"], temperature=0,
+        rate_limiter=InMemoryRateLimiter(requests_per_second=rpm / 60),
     )
     return metrics(judge)
 
@@ -264,7 +271,7 @@ async def main():
     if args.stage in ("generate", "both"):
         results = await run_stage(rows, output, args.concurrency or 1, graph=generation_graph(args))
     if args.stage in ("score", "both"):
-        results = await run_stage(rows, output, args.concurrency or 2, judges=scoring_metrics())
+        results = await run_stage(rows, output, args.concurrency or 2, judges=scoring_metrics(args.gemini_rpm))
     elif args.stage == "report":
         results = await run_stage(rows, output, 1)
     report(output / args.split if args.split else output, rows, results)
